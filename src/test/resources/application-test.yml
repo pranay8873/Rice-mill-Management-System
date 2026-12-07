@@ -1,0 +1,27 @@
+# Isolated test profile. Every repository/integration test runs against an in-memory H2
+# database that is created and dropped for the test JVM, so the development MySQL database
+# (configured in src/main/resources/application.yml) is never read or modified by tests.
+spring:
+  datasource:
+    url: jdbc:h2:mem:ricemill_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+        dialect: org.hibernate.dialect.H2Dialect
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+logging:
+  level:
+    org.hibernate.SQL: warn
