@@ -32,6 +32,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ex.getMessage(), null);
     }
 
+    @ExceptionHandler(DuplicateGstNumberException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDuplicateGstNumber(DuplicateGstNumberException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), null);
+    }
+
     @ExceptionHandler(DuplicateItemCodeException.class)
     public ResponseEntity<ApiResponse<Void>> handleDuplicateItemCode(DuplicateItemCodeException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), null);
