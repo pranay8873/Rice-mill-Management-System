@@ -3,8 +3,9 @@
 A production-style backend foundation for a Rice Mill Management System, built as a learning
 project with Java 21 and Spring Boot 3. The project currently covers **project initialization**,
 the **Farmer Management module**, the **Procurement module** (direct paddy purchases from
-farmers) and the **Milling module** (converting paddy into rice and by-products). Inventory,
-sales and accounting modules will be added in later phases.
+farmers), the **Milling module** (converting paddy into rice and by-products) and the
+**Inventory module** (stock of paddy, rice products, by-products and packing material, fed
+automatically by milling output). Sales and accounting modules will be added in later phases.
 
 ## Features
 
@@ -29,6 +30,14 @@ sales and accounting modules will be added in later phases.
 - Auto-generated, year-scoped batch codes (`MILL-2026-0001`, ...).
 - Milling queries by farmer, procurement, date range and farmer name, plus an aggregated farmer
   milling summary.
+- Inventory item master data (code, category, unit, stock levels, valuation) with auto-generated
+  `ITM000001` codes and duplicate-code protection.
+- Stock-in, stock-out and count-adjustment operations that always write a movement to an
+  immutable `inventory_transactions` ledger, so stock and history can never disagree.
+- Negative stock, zero/negative quantities and stock-outs beyond availability are rejected; low
+  stock items are reported against their reorder point.
+- Idempotent milling → inventory posting: a batch's head rice, broken rice, bran and husk are
+  added to their category items exactly once, even if the call is retried.
 - Comprehensive automated tests (unit, MVC slice, JPA repository, mapper and integration) running
   against an isolated in-memory H2 database.
 
@@ -98,12 +107,37 @@ rice-mill-management/
 │       ├── dto/response/MillingBatchResponseDTO.java
 │       ├── dto/response/FarmerMillingSummaryDTO.java
 │       └── mapper/MillingBatchMapper.java
+│   └── inventory/
+│       ├── controller/InventoryController.java
+│       ├── controller/MillingInventoryController.java
+│       ├── service/InventoryService.java
+│       ├── service/MillingInventoryService.java
+│       ├── service/impl/InventoryServiceImpl.java
+│       ├── service/impl/MillingInventoryServiceImpl.java
+│       ├── repository/InventoryItemRepository.java
+│       ├── repository/InventoryTransactionRepository.java
+│       ├── entity/InventoryItem.java
+│       ├── entity/InventoryTransaction.java
+│       ├── enums/InventoryCategory.java
+│       ├── enums/UnitOfMeasurement.java
+│       ├── enums/TransactionType.java
+│       ├── enums/ReferenceType.java
+│       ├── dto/request/InventoryItemRequestDTO.java
+│       ├── dto/request/StockOperationRequestDTO.java
+│       ├── dto/request/StockAdjustmentRequestDTO.java
+│       ├── dto/response/InventoryItemResponseDTO.java
+│       ├── dto/response/InventoryTransactionResponseDTO.java
+│       ├── dto/response/StockUpdateResponseDTO.java
+│       ├── dto/response/MillingBatchInventoryResponseDTO.java
+│       ├── mapper/InventoryItemMapper.java
+│       └── mapper/InventoryTransactionMapper.java
 ├── src/main/resources/application.yml
 ├── src/test/java/com/ricemill/management/
 │   ├── farmer/{controller,service,repository,mapper}/
 │   ├── procurement/{controller,service,repository,mapper}/
 │   ├── milling/{controller,service,repository,mapper}/
-│   └── integration/{Farmer,Procurement,Milling}IntegrationTest.java
+│   ├── inventory/{controller,service,repository,mapper}/
+│   └── integration/{Farmer,Procurement,Milling,Inventory}IntegrationTest.java
 ├── src/test/resources/application-test.yml
 ├── pom.xml
 ├── mvnw / mvnw.cmd
@@ -425,6 +459,224 @@ curl http://localhost:8080/api/v1/milling-batches/farmer/1/summary
 curl -X PATCH http://localhost:8080/api/v1/milling-batches/1/deactivate
 ```
 
+## Inventory Module
+
+The inventory module keeps the mill's stock: paddy, head rice, broken rice, rice bran, rice husk,
+gunny bags, packaging material and anything else tracked under `OTHER`. It has two tables:
+
+| Table | Purpose |
+|---|---|
+| `inventory_items` | Master data per item: code, name, category, unit, current/min/max stock, unit cost, active flag |
+| `inventory_transactions` | Append-only ledger; one row per stock movement with quantity, cost, timestamp, reference and notes |
+
+`currentStock` is never written by a client. It only changes through a stock operation, and every
+operation writes its ledger row in the same transaction, so a crash between the two writes rolls
+both back.
+
+### Item categories and units
+
+- Categories: `PADDY`, `HEAD_RICE`, `BROKEN_RICE`, `RICE_BRAN`, `RICE_HUSK`, `GUNNY_BAGS`,
+  `PACKAGING_MATERIALS`, `OTHER`.
+- Units: `KG`, `QUINTAL` (weight based), `BAG`, `PIECE` (counted).
+- Transaction types: `STOCK_IN`, `STOCK_OUT`, `ADJUSTMENT`.
+- Reference types: `MANUAL`, `MILLING`, `PURCHASE`, `SALE`, `ADJUSTMENT`.
+
+### API endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/v1/inventory/items` | Create an item (optional `openingStock`) |
+| GET | `/api/v1/inventory/items` | List active items |
+| GET | `/api/v1/inventory/items/{id}` | Get one active item |
+| PUT | `/api/v1/inventory/items/{id}` | Update master data (stock is untouched) |
+| PATCH | `/api/v1/inventory/items/{id}/deactivate` | Soft delete |
+| POST | `/api/v1/inventory/items/{id}/stock-in` | Add stock |
+| POST | `/api/v1/inventory/items/{id}/stock-out` | Reduce stock |
+| POST | `/api/v1/inventory/items/{id}/adjust` | Set stock to a counted level (`ADJUSTMENT`) |
+| GET | `/api/v1/inventory/items/{id}/stock` | Current stock and stock value |
+| GET | `/api/v1/inventory/items/low-stock` | Items at or below their minimum level |
+| GET | `/api/v1/inventory/items/search?name=rice` | Case-insensitive name search |
+| GET | `/api/v1/inventory/items/category/{category}` | Items of one category |
+| GET | `/api/v1/inventory/items/{id}/transactions` | Movement history, newest first |
+| POST | `/api/v1/inventory/milling-batches/{batchId}/post` | Book a milling batch's output into stock |
+
+### Example: create an item
+
+```json
+{
+  "itemName": "Head Rice",
+  "category": "HEAD_RICE",
+  "unitOfMeasurement": "KG",
+  "openingStock": 100.000,
+  "minimumStockLevel": 50.000,
+  "maximumStockLevel": 5000.000,
+  "unitCost": 25.00
+}
+```
+
+`itemCode` is optional; omit it to get `ITM000001`, `ITM000002`, ... A supplied code is trimmed and
+upper-cased and must be unique.
+
+### Example response (`data`)
+
+```json
+{
+  "id": 1,
+  "itemCode": "ITM000001",
+  "itemName": "Head Rice",
+  "category": "HEAD_RICE",
+  "unitOfMeasurement": "KG",
+  "currentStock": 100.000,
+  "minimumStockLevel": 50.000,
+  "maximumStockLevel": 5000.000,
+  "unitCost": 25.00,
+  "stockValue": 2500.00,
+  "lowStock": false,
+  "active": true,
+  "createdAt": "2026-02-11T09:00:00",
+  "updatedAt": "2026-02-11T09:00:00"
+}
+```
+
+### Example: stock-in and stock-out
+
+```json
+{ "quantity": 50.000, "unitCost": 26.00, "referenceType": "MANUAL", "notes": "Goods received" }
+```
+
+`unitCost` and `referenceType` are optional (defaults: the item's unit cost and `MANUAL`). Both
+operations answer with the item after the movement, the ledger row, and the previous stock:
+
+```json
+{
+  "item": { "itemCode": "ITM000001", "currentStock": 150.000, "stockValue": 3750.00 },
+  "transaction": {
+    "id": 5,
+    "inventoryItemId": 1,
+    "transactionType": "STOCK_IN",
+    "quantity": 50.000,
+    "unitCost": 25.00,
+    "totalCost": 1250.00,
+    "transactionDate": "2026-02-11T09:10:00",
+    "referenceType": "MANUAL",
+    "referenceId": null,
+    "notes": "Goods received"
+  },
+  "previousStock": 100.000
+}
+```
+
+### Business rules
+
+1. `currentStock` can never become negative: a stock-out larger than the available quantity is
+   rejected with `409 Conflict`.
+2. Stock-in and stock-out require `quantity > 0`; a count adjustment must differ from the stock on
+   record and requires a `reason`.
+3. Every movement writes an `inventory_transactions` row, and `totalCost = quantity × unitCost`.
+4. An adjustment records the *difference* between the counted level and the stock on record, as
+   `ADJUSTMENT`; a physical count is authoritative and may raise stock above the maximum level.
+5. A manual stock-in may not push stock above `maximumStockLevel` (production-driven postings are
+   exempt, see the milling integration below).
+6. Item codes are unique at the service and database level; the message is a `409 Conflict`.
+7. `maximumStockLevel` must be greater than zero and not below `minimumStockLevel`.
+8. Deactivated items keep their history but reject new stock operations (`404`, because the active
+   lookup hides them) and disappear from lists, searches and low-stock reports.
+9. An item is low stock when `currentStock <= minimumStockLevel`; the report is ordered by the
+   lowest stock first.
+10. Stock operations lock the item row (`PESSIMISTIC_WRITE`), so two concurrent stock-outs cannot
+    both pass the availability check.
+11. Quantities use `BigDecimal` with scale 3 and amounts scale 2; rounding is `HALF_UP`.
+
+### Integration with the milling module
+
+`POST /api/v1/inventory/milling-batches/{batchId}/post` books a batch's four outputs:
+
+| Batch field | Destination category |
+|---|---|
+| `headRiceWeight` | `HEAD_RICE` |
+| `brokenRiceWeight` | `BROKEN_RICE` |
+| `branWeight` | `RICE_BRAN` |
+| `huskWeight` | `RICE_HUSK` |
+
+- The destination is the first active item of that category, so create the four items before
+  posting; a missing item returns `404` with an explicit message.
+- Each output becomes one `STOCK_IN` row with `referenceType = MILLING` and `referenceId = batchId`.
+- A unique constraint on (`reference_type`, `reference_id`, `inventory_item_id`) plus a pre-check
+  make the call idempotent: repeating it returns `alreadyPosted: true` with no stock movement,
+  even if two requests race.
+- Outputs of zero create no movement, and a batch is never posted twice — including after it is
+  edited, since the reference is the batch id.
+- Weights are posted in the item's unit: `KG` as-is, `QUINTAL` divided by 100. Posting weight into
+  a `BAG`/`PIECE` item is rejected as a configuration error.
+- The whole posting runs in one transaction, so a failure on any item rolls every movement back
+  (no half-posted batch).
+- Milling itself is untouched: the milling API neither imports inventory nor changes behaviour, so
+  existing milling clients keep working; posting is a separate, explicit call.
+
+```bash
+curl -X POST http://localhost:8080/api/v1/inventory/milling-batches/1/post
+```
+
+### Inventory cURL examples
+
+```bash
+curl -X POST http://localhost:8080/api/v1/inventory/items \
+  -H "Content-Type: application/json" \
+  -d '{
+    "itemName": "Head Rice",
+    "category": "HEAD_RICE",
+    "unitOfMeasurement": "KG",
+    "openingStock": 100.000,
+    "minimumStockLevel": 50.000,
+    "maximumStockLevel": 5000.000,
+    "unitCost": 25.00
+  }'
+
+curl http://localhost:8080/api/v1/inventory/items
+curl http://localhost:8080/api/v1/inventory/items/1
+curl http://localhost:8080/api/v1/inventory/items/1/stock
+curl http://localhost:8080/api/v1/inventory/items/1/transactions
+curl http://localhost:8080/api/v1/inventory/items/low-stock
+curl "http://localhost:8080/api/v1/inventory/items/search?name=rice"
+curl http://localhost:8080/api/v1/inventory/items/category/HEAD_RICE
+
+curl -X POST http://localhost:8080/api/v1/inventory/items/1/stock-in \
+  -H "Content-Type: application/json" -d '{"quantity": 50.000}'
+
+curl -X POST http://localhost:8080/api/v1/inventory/items/1/stock-out \
+  -H "Content-Type: application/json" -d '{"quantity": 20.000}'
+
+curl -X POST http://localhost:8080/api/v1/inventory/items/1/adjust \
+  -H "Content-Type: application/json" -d '{"newQuantity": 90.000, "reason": "Physical count"}'
+
+curl -X POST http://localhost:8080/api/v1/inventory/milling-batches/1/post
+curl -X PATCH http://localhost:8080/api/v1/inventory/items/1/deactivate
+```
+
+### Postman test cases
+
+| # | Request | Expected |
+|---|---|---|
+| 1 | `POST /inventory/items` with a valid body | `201`, `itemCode = ITM000001`, `currentStock = openingStock`, one `STOCK_IN` transaction |
+| 2 | Repeat case 1 with an explicit `itemCode` that already exists | `409`, `An inventory item with code '...' already exists` |
+| 3 | `POST /inventory/items` with a blank name / missing category | `400`, `errors.itemName` and `errors.category` |
+| 4 | `POST /inventory/items` with `maximumStockLevel < minimumStockLevel` | `400`, clear message |
+| 5 | `GET /inventory/items` | `200`, active items only |
+| 6 | `GET /inventory/items/999` | `404`, `InventoryItem not found with id: '999'` |
+| 7 | `PUT /inventory/items/{id}` with a new unit cost | `200`, `currentStock` unchanged |
+| 8 | `POST /inventory/items/{id}/stock-in` with `quantity: 50` | `200`, stock increased, `STOCK_IN` ledger row |
+| 9 | `POST /inventory/items/{id}/stock-out` with more than available | `409`, `Insufficient stock for item ...` |
+| 10 | `POST /inventory/items/{id}/adjust` to the current quantity | `400`, `... nothing to adjust` |
+| 11 | `GET /inventory/items/{id}/stock` | `200`, current stock and `stockValue` |
+| 12 | `GET /inventory/items/low-stock` | `200`, items at or below the minimum |
+| 13 | `GET /inventory/items/search?name=rice` | `200`, partial, case-insensitive matches |
+| 14 | `GET /inventory/items/category/HEAD_RICE` | `200`, only that category |
+| 15 | `GET /inventory/items/{id}/transactions` | `200`, history newest first |
+| 16 | `POST /inventory/milling-batches/{id}/post` after creating the four items | `200`, `itemsPosted = 4`, stock increased |
+| 17 | Repeat case 16 | `200`, `alreadyPosted = true`, `itemsPosted = 0`, stock unchanged |
+| 18 | Case 16 before creating a `HEAD_RICE` item | `404`, `No active inventory item is configured for category ...` |
+| 19 | `PATCH /inventory/items/{id}/deactivate`, then stock-in | `200` then `404` |
+
 ## Automated Tests
 
 Tests are split by layer so a failure points at one place:
@@ -446,10 +698,18 @@ src/test/java/com/ricemill/management/
 │   ├── service/MillingBatchServiceImplTest.java
 │   ├── repository/MillingBatchRepositoryTest.java
 │   └── mapper/MillingBatchMapperTest.java
+├── inventory/
+│   ├── controller/InventoryControllerTest.java
+│   ├── controller/MillingInventoryControllerTest.java
+│   ├── service/InventoryServiceImplTest.java
+│   ├── service/MillingInventoryServiceImplTest.java
+│   ├── repository/InventoryItemRepositoryTest.java
+│   └── mapper/InventoryItemMapperTest.java
 └── integration/
     ├── FarmerIntegrationTest.java
     ├── ProcurementIntegrationTest.java
-    └── MillingIntegrationTest.java
+    ├── MillingIntegrationTest.java
+    └── InventoryIntegrationTest.java
 ```
 
 - **Service tests** mock repositories with `@Mock`/`@InjectMocks` and verify business rules and
@@ -467,7 +727,7 @@ MySQL database is never read or modified by a test run.
 
 ```bash
 ./mvnw clean compile   # main + test sources
-./mvnw clean test      # 173 tests
+./mvnw clean test      # 257 tests
 ./mvnw clean verify    # build + all tests
 ```
 
@@ -677,7 +937,8 @@ curl -X PATCH http://localhost:8080/api/v1/farmers/1/deactivate
 
 - Spring Security + JWT authentication and role-based authorization.
 - Procurement payments ledger and partial payment history.
-- Inventory and sales modules.
+- Sales and accounting modules.
+- Stock valuation reports (FIFO/average cost) built on the transaction ledger.
 - Pagination and sorting for list endpoints.
 - Flyway database migrations.
 - Integration tests with Testcontainers.
