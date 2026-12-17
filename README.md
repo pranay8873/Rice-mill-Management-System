@@ -3,9 +3,10 @@
 A production-style backend foundation for a Rice Mill Management System, built as a learning
 project with Java 21 and Spring Boot 3. The project currently covers **project initialization**,
 the **Farmer Management module**, the **Procurement module** (direct paddy purchases from
-farmers), the **Milling module** (converting paddy into rice and by-products) and the
-**Inventory module** (stock of paddy, rice products, by-products and packing material, fed
-automatically by milling output). Sales and accounting modules will be added in later phases.
+farmers), the **Milling module** (converting paddy into rice and by-products) and the **Inventory module** (stock of paddy, rice products, by-products and packing material, fed
+automatically by milling output) and the **Sales module** (draft → confirm → complete/cancel
+order lifecycle with stock deduction/restoration and payment recording). An accounting module
+will be added in a later phase.
 
 ## Features
 
@@ -40,6 +41,10 @@ automatically by milling output). Sales and accounting modules will be added in 
   added to their category items exactly once, even if the call is retried.
 - Comprehensive automated tests (unit, MVC slice, JPA repository, mapper and integration) running
   against an isolated in-memory H2 database.
+- Sales order lifecycle (draft → confirm → complete/cancel) with stock deduction on confirmation
+  and stock restoration exactly once on cancellation.
+- Order numbers auto-generated as `SO000001`, `SO000002`, ...; payments recorded with auto-updated
+  payment status (`UNPAID` / `PARTIALLY_PAID` / `PAID`).
 
 ## Technology Stack
 
@@ -131,13 +136,33 @@ rice-mill-management/
 │       ├── dto/response/MillingBatchInventoryResponseDTO.java
 │       ├── mapper/InventoryItemMapper.java
 │       └── mapper/InventoryTransactionMapper.java
+│   └── sales/
+│       ├── controller/SalesController.java
+│       ├── service/SalesService.java
+│       ├── service/impl/SalesServiceImpl.java
+│       ├── repository/SalesOrderRepository.java
+│       ├── repository/SalesOrderItemRepository.java
+│       ├── entity/SalesOrder.java
+│       ├── entity/SalesOrderItem.java
+│       ├── enums/SalesOrderStatus.java
+│       ├── enums/PaymentStatus.java
+│       ├── dto/request/SalesOrderRequestDTO.java
+│       ├── dto/request/SalesOrderItemRequestDTO.java
+│       ├── dto/request/SalesOrderUpdateDTO.java
+│       ├── dto/request/SalesPaymentRequestDTO.java
+│       ├── dto/response/SalesOrderResponseDTO.java
+│       ├── dto/response/SalesOrderItemResponseDTO.java
+│       ├── dto/response/SalesOrderSummaryDTO.java
+│       ├── mapper/SalesOrderMapper.java
+│       └── mapper/SalesOrderItemMapper.java
 ├── src/main/resources/application.yml
 ├── src/test/java/com/ricemill/management/
 │   ├── farmer/{controller,service,repository,mapper}/
 │   ├── procurement/{controller,service,repository,mapper}/
 │   ├── milling/{controller,service,repository,mapper}/
 │   ├── inventory/{controller,service,repository,mapper}/
-│   └── integration/{Farmer,Procurement,Milling,Inventory}IntegrationTest.java
+│   ├── sales/{controller,service,repository,mapper}/
+│   └── integration/{Farmer,Procurement,Milling,Inventory,Sales}IntegrationTest.java
 ├── src/test/resources/application-test.yml
 ├── pom.xml
 ├── mvnw / mvnw.cmd
@@ -676,6 +701,21 @@ curl -X PATCH http://localhost:8080/api/v1/inventory/items/1/deactivate
 | 17 | Repeat case 16 | `200`, `alreadyPosted = true`, `itemsPosted = 0`, stock unchanged |
 | 18 | Case 16 before creating a `HEAD_RICE` item | `404`, `No active inventory item is configured for category ...` |
 | 19 | `PATCH /inventory/items/{id}/deactivate`, then stock-in | `200` then `404` |
+| 20 | `POST /sales/orders` with valid body | `201`, order created, `orderNumber = SO000001` |
+| 21 | `POST /sales/orders` with inactive customer | `404`, `Customer not found or inactive` |
+| 22 | `POST /sales/orders` with farmer-owned item | `404`, `Item not owned by mill` |
+| 23 | `PUT /sales/orders/{id}` on confirmed order | `409`, `Only DRAFT orders can be edited` |
+| 24 | `PATCH /sales/orders/{id}/confirm` on already confirmed order | `409`, `Order already confirmed` |
+| 25 | `PATCH /sales/orders/{id}/cancel` on already cancelled order | `409`, `Order already cancelled` |
+| 26 | `POST /sales/orders/{id}/payments` with negative amount | `400`, `Payment amount must be positive` |
+| 27 | `POST /sales/orders/{id}/payments` on cancelled order | `409`, `Cannot pay on cancelled order` |
+| 28 | `POST /sales/orders/{id}/payments` with amount > balance | `400`, `Payment exceeds balance` |
+| 29 | Repeat case 28 | `200`, payment applied, `alreadyApplied: true`, no new transaction |
+| 30 | `GET /sales/orders/1/summary` | `200`, order summary with totals |
+| 31 | `GET /sales/orders/status/DRAFT` | `200`, list of draft orders only |
+| 32 | `POST /sales/orders/1/complete` on completed order | `409`, `Order already completed` |
+| 33 | `PATCH /sales/orders/{id}/cancel` then stock-in repeat | `200`, stock restored, `alreadyRestored: true` |
+| 34 | `PATCH /sales/orders/{id}/cancel` then cancel again | `409`, `Order already cancelled` |
 
 ## Sales Module
 
@@ -1075,7 +1115,7 @@ curl -X PATCH http://localhost:8080/api/v1/farmers/1/deactivate
 
 - Spring Security + JWT authentication and role-based authorization.
 - Procurement payments ledger and partial payment history.
-- Sales and accounting modules.
+- Accounting module.
 - Stock valuation reports (FIFO/average cost) built on the transaction ledger.
 - Pagination and sorting for list endpoints.
 - Flyway database migrations.
