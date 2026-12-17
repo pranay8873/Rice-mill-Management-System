@@ -32,6 +32,7 @@ import com.ricemill.management.sales.mapper.SalesOrderMapper;
 import com.ricemill.management.sales.mapper.SalesOrderItemMapper;
 import com.ricemill.management.sales.repository.SalesOrderRepository;
 import com.ricemill.management.sales.repository.SalesOrderItemRepository;
+import com.ricemill.management.sales.repository.SalesPaymentRepository;
 import com.ricemill.management.customer.repository.CustomerRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -58,6 +59,7 @@ public class SalesServiceImpl implements SalesService {
 
     private final SalesOrderRepository orderRepository;
     private final SalesOrderItemRepository orderItemRepository;
+    private final SalesPaymentRepository salesPaymentRepository;
     private final CustomerRepository customerRepository;
     private final InventoryItemRepository inventoryItemRepository;
     private final InventoryTransactionRepository inventoryTransactionRepository;
@@ -405,7 +407,8 @@ public class SalesServiceImpl implements SalesService {
     @Override
     @Transactional
     public SalesPayment recordPayment(Long id, SalesPaymentRequestDTO payment) {
-        SalesOrder order = orderRepository.findByIdAndActiveTrue(id)
+        // Use pessimistic write lock to prevent concurrent overpayment
+        SalesOrder order = orderRepository.findByIdAndActiveTrueForUpdate(id)
                 .orElseThrow(() -> ResourceNotFoundException.of(ORDER_RESOURCE, "id", id));
 
         // Reject payment on cancelled orders
@@ -427,12 +430,13 @@ public class SalesServiceImpl implements SalesService {
                     "Payment amount (%s) exceeds outstanding amount (%s)".formatted(paymentAmount, outstanding));
         }
 
-        // Record the payment in the payment ledger
+        // Record the payment in the payment ledger using repository
         SalesPayment salesPayment = new SalesPayment();
         salesPayment.setSalesOrder(order);
         salesPayment.setAmount(paymentAmount);
         salesPayment.setPaymentDate(LocalDateTime.now());
         salesPayment.setNotes(payment.getNotes());
+        salesPayment = salesPaymentRepository.save(salesPayment);
 
         // Update order paid amount and outstanding in one transaction
         order.setPaidAmount(order.getPaidAmount().add(paymentAmount)
