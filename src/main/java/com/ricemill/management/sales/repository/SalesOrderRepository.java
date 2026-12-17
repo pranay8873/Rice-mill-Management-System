@@ -3,7 +3,9 @@ package com.ricemill.management.sales.repository;
 import com.ricemill.management.sales.entity.SalesOrder;
 import com.ricemill.management.sales.enums.PaymentStatus;
 import com.ricemill.management.sales.enums.SalesOrderStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -34,6 +36,10 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     List<SalesOrder> findByActiveTrue();
 
     Optional<SalesOrder> findByIdAndActiveTrue(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM SalesOrder o WHERE o.id = :id AND o.active = true")
+    Optional<SalesOrder> findByIdAndActiveTrueForUpdate(@Param("id") Long id);
 
     @Query("SELECT o FROM SalesOrder o WHERE o.active = true AND (o.orderNumber LIKE %:keyword% OR o.notes LIKE %:keyword% OR CAST(o.id AS string) LIKE %:keyword%)")
     List<SalesOrder> searchByKeyword(@Param("keyword") String keyword);

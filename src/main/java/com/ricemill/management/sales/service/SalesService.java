@@ -10,6 +10,7 @@ import com.ricemill.management.sales.dto.request.SalesPaymentRequestDTO;
 import com.ricemill.management.sales.dto.response.SalesOrderResponseDTO;
 import com.ricemill.management.sales.dto.response.SalesOrderItemResponseDTO;
 import com.ricemill.management.sales.dto.response.SalesOrderSummaryDTO;
+import com.ricemill.management.sales.entity.SalesPayment;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -33,7 +34,7 @@ public interface SalesService {
 
     SalesOrderResponseDTO cancelOrder(Long id);
 
-    SalesOrderResponseDTO recordPayment(Long id, SalesPaymentRequestDTO payment);
+    SalesPayment recordPayment(Long id, SalesPaymentRequestDTO payment);
 
     List<SalesOrderResponseDTO> getOrdersByCustomer(Long customerId);
 
