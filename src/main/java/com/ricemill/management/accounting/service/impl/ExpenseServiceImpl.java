@@ -1,0 +1,108 @@
+package com.ricemill.management.accounting.service.impl;
+
+import com.ricemill.management.accounting.entity.Expense;
+import com.ricemill.management.accounting.enums.ExpenseCategory;
+import com.ricemill.management.accounting.enums.PaymentMethod;
+import com.ricemill.management.accounting.repository.ExpenseRepository;
+import com.ricemill.management.accounting.service.ExpenseService;
+import com.ricemill.management.common.exception.ResourceNotFoundException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+public class ExpenseServiceImpl implements ExpenseService {
+
+    private final ExpenseRepository expenseRepository;
+
+    @Override
+    public Expense createExpense(ExpenseCategory category, BigDecimal amount, PaymentMethod paymentMethod,
+                                 String description, String notes) {
+        Expense expense = new Expense();
+        expense.setExpenseNumber(generateExpenseNumber());
+        expense.setExpenseDate(LocalDateTime.now());
+        expense.setExpenseCategory(category);
+        expense.setAmount(amount);
+        expense.setPaymentMethod(paymentMethod != null ? paymentMethod : PaymentMethod.OTHER);
+        expense.setDescription(description);
+        expense.setNotes(notes);
+        expense.setPosted(false);
+        expense = expenseRepository.save(expense);
+        return expense;
+    }
+
+    @Override
+    public List<Expense> getAllExpenses() {
+        return expenseRepository.findAllByOrderByExpenseDateDesc();
+    }
+
+    @Override
+    public Expense getExpenseById(Long id) {
+        return expenseRepository.findById(id)
+                .orElseThrow(() -> ResourceNotFoundException.of("Expense", "id", id));
+    }
+
+    @Override
+    @Transactional
+    public Expense updateExpense(Long id, ExpenseCategory category, BigDecimal amount,
+                                 PaymentMethod paymentMethod, String description, String notes) {
+        Expense expense = getExpenseById(id);
+        expense.setExpenseCategory(category);
+        expense.setAmount(amount);
+        expense.setPaymentMethod(paymentMethod != null ? paymentMethod : PaymentMethod.OTHER);
+        expense.setDescription(description);
+        expense.setNotes(notes);
+        return expenseRepository.save(expense);
+    }
+
+    @Override
+    @Transactional
+    public void postExpense(Long id) {
+        Expense expense = getExpenseById(id);
+        expense.setPosted(true);
+        expenseRepository.save(expense);
+    }
+
+    @Override
+    public List<Expense> filterByCategory(ExpenseCategory category) {
+        return expenseRepository.findByExpenseCategoryOrderByExpenseDateDesc(category);
+    }
+
+    @Override
+    public List<Expense> filterByDateRange(LocalDateTime startDate, LocalDateTime endDate) {
+        return expenseRepository.findByExpenseDateBetweenOrderByExpenseDateDesc(startDate, endDate);
+    }
+
+    @Override
+    public List<Expense> filterByPaymentMethod(PaymentMethod method) {
+        // Note: This requires adding paymentMethod field to Expense entity if needed
+        // For now return all expenses and filter in memory, or we can skip this
+        return expenseRepository.findAllByOrderByExpenseDateDesc().stream()
+                .filter(e -> e.getPaymentMethod() != null && e.getPaymentMethod().equals(method))
+                .toList();
+    }
+
+    @Override
+    public List<Expense> searchExpenses(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return getAllExpenses();
+        }
+        return expenseRepository.findByDescriptionContaining(keyword);
+    }
+
+    @Override
+    public Boolean isExpensePosted(Long id) {
+        Expense expense = getExpenseById(id);
+        return expense.getPosted();
+    }
+
+    private String generateExpenseNumber() {
+        return "EXP-" + System.currentTimeMillis();
+    }
+}
