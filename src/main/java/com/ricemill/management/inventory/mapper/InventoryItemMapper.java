@@ -36,6 +36,13 @@ public class InventoryItemMapper {
         item.setMaximumStockLevel(request.getMaximumStockLevel());
         item.setUnitCost(request.getUnitCost());
 
+        // Ownership type: default to MILL_OWNED if not specified
+        if (request.getOwnershipType() != null && !request.getOwnershipType().trim().isEmpty()) {
+            item.setOwnershipType(com.ricemill.management.milling.enums.OwnershipType.valueOf(request.getOwnershipType().trim()));
+        } else {
+            item.setOwnershipType(com.ricemill.management.milling.enums.OwnershipType.MILL_OWNED);
+        }
+
         // Opening stock, if any, is applied by the service as a recorded STOCK_IN movement.
         item.setCurrentStock(BigDecimal.ZERO);
         item.setActive(true);
@@ -57,6 +64,9 @@ public class InventoryItemMapper {
         item.setMinimumStockLevel(request.getMinimumStockLevel());
         item.setMaximumStockLevel(request.getMaximumStockLevel());
         item.setUnitCost(request.getUnitCost());
+        if (request.getOwnershipType() != null && !request.getOwnershipType().trim().isEmpty()) {
+            item.setOwnershipType(com.ricemill.management.milling.enums.OwnershipType.valueOf(request.getOwnershipType().trim()));
+        }
     }
 
     public InventoryItemResponseDTO toResponse(InventoryItem item) {

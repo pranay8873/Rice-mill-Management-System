@@ -2,6 +2,7 @@ package com.ricemill.management.inventory.entity;
 
 import com.ricemill.management.inventory.enums.InventoryCategory;
 import com.ricemill.management.inventory.enums.UnitOfMeasurement;
+import com.ricemill.management.milling.enums.OwnershipType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -60,6 +61,11 @@ public class InventoryItem {
     @Column(name = "category", nullable = false, length = 30)
     private InventoryCategory category;
 
+    /** Ownership type: MILL_OWNED can be sold through sales module, FARMER_OWNED belongs to farmer. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ownership_type", nullable = true, length = 20)
+    private OwnershipType ownershipType;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "unit_of_measurement", nullable = false, length = 20)
     private UnitOfMeasurement unitOfMeasurement;
@@ -100,6 +106,9 @@ public class InventoryItem {
         }
         if (this.currentStock == null) {
             this.currentStock = BigDecimal.ZERO;
+        }
+        if (this.ownershipType == null) {
+            this.ownershipType = OwnershipType.MILL_OWNED;
         }
     }
 

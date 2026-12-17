@@ -2,6 +2,10 @@ package com.ricemill.management.customer.repository;
 
 import com.ricemill.management.customer.entity.Customer;
 import com.ricemill.management.customer.enums.CustomerType;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -26,6 +30,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     boolean existsByGstNumberAndIdNot(String gstNumber, Long id);
 
     List<Customer> findByCustomerNameContainingIgnoreCase(String customerName);
+
+    Optional<Customer> findByIdAndActiveTrue(Long id);
 
     List<Customer> findByActiveTrue();
 
