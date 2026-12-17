@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +28,9 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     @Query("SELECT o FROM SalesOrder o WHERE o.orderDate >= :startDate AND o.orderDate <= :endDate AND o.active = true")
     List<SalesOrder> findByOrderDateRange(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
+    @Query("SELECT o FROM SalesOrder o WHERE o.orderDate >= :startDate AND o.orderDate <= :endDate AND o.active = true")
+    List<SalesOrder> findByOrderDateRangeAndActiveTrue(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
+
     boolean existsByOrderNumber(String orderNumber);
 
     Optional<SalesOrder> findTopByOrderByIdDesc();
@@ -36,6 +40,20 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     List<SalesOrder> findByActiveTrue();
 
     Optional<SalesOrder> findByIdAndActiveTrue(Long id);
+
+    long countByOrderStatusAndActiveTrue(SalesOrderStatus orderStatus);
+
+    long countByPaymentStatusAndActiveTrue(PaymentStatus paymentStatus);
+
+    long countByOrderStatusAndActiveTrueAndOrderDateBetween(SalesOrderStatus orderStatus, LocalDate startDate, LocalDate endDate);
+
+    @Query("SELECT SUM(o.totalAmount) FROM SalesOrder o WHERE o.active = true AND o.orderDate >= :startDate AND o.orderDate <= :endDate")
+    BigDecimal sumTotalAmountByOrderDateBetweenAndActiveTrue(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
+
+    @Query("SELECT SUM(o.paidAmount) FROM SalesOrder o WHERE o.active = true AND o.orderDate >= :startDate AND o.orderDate <= :endDate")
+    BigDecimal sumPaidAmountByOrderDateBetweenAndActiveTrue(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
+
+    List<Object[]> findOutstandingOrders();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM SalesOrder o WHERE o.id = :id AND o.active = true")

@@ -1,0 +1,37 @@
+package com.ricemill.management.accounting.service.report;
+
+import com.ricemill.management.accounting.dto.report.ProfitLossDTO;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** Service for accounting reports */
+public interface AccountingReportService {
+
+    /** Get Profit & Loss statement */
+    ProfitLossDTO getProfitLossStatement(LocalDateTime startDate, LocalDateTime endDate);
+
+    /** Get Income summary */
+    BigDecimal getIncomeSummary(LocalDateTime startDate, LocalDateTime endDate);
+
+    /** Get Expense summary */
+    BigDecimal getExpenseSummary(LocalDateTime startDate, LocalDateTime endDate);
+
+    /** Get Cash flow summary */
+    BigDecimal getCashFlowSummary(LocalDateTime startDate, LocalDateTime endDate);
+
+    /** Get Trial Balance */
+    List<Object[]> getTrialBalance(LocalDateTime startDate, LocalDateTime endDate);
+
+    /** Get Account balance report */
+    List<Object[]> getAccountBalanceReport();
+
+    /** Get Journal Entry report */
+    List<Object[]> getJournalEntryReport(LocalDateTime startDate, LocalDateTime endDate);
+
+    /** Get Accounts Receivable */
+    BigDecimal getAccountsReceivable();
+
+    /** Get Accounts Payable */
+    BigDecimal getAccountsPayable();
+}
