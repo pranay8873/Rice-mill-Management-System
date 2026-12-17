@@ -96,7 +96,8 @@ public class SalesController {
             @PathVariable Long id,
             @Valid @RequestBody SalesPaymentRequestDTO payment) {
 
-        SalesOrderResponseDTO order = salesService.recordPayment(id, payment);
+        salesService.recordPayment(id, payment);
+        SalesOrderResponseDTO order = salesService.getOrderById(id);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Payment recorded successfully", order));
     }
 

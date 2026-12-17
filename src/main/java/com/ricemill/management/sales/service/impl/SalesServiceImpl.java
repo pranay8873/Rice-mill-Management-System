@@ -17,6 +17,7 @@ import com.ricemill.management.inventory.repository.InventoryTransactionReposito
 import com.ricemill.management.milling.enums.OwnershipType;
 import com.ricemill.management.sales.entity.SalesOrder;
 import com.ricemill.management.sales.entity.SalesOrderItem;
+import com.ricemill.management.sales.entity.SalesPayment;
 import com.ricemill.management.sales.enums.PaymentStatus;
 import com.ricemill.management.sales.enums.SalesOrderStatus;
 import com.ricemill.management.sales.dto.request.SalesOrderRequestDTO;
@@ -40,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -239,7 +241,8 @@ public class SalesServiceImpl implements SalesService {
     @Override
     @Transactional
     public SalesOrderResponseDTO confirmOrder(Long id) {
-        SalesOrder order = orderRepository.findByIdAndActiveTrue(id)
+        // Use pessimistic write lock on the order to prevent concurrent modifications
+        SalesOrder order = orderRepository.findByIdAndActiveTrueForUpdate(id)
                 .orElseThrow(() -> ResourceNotFoundException.of(ORDER_RESOURCE, "id", id));
 
         // Prevent duplicate confirmation
@@ -254,27 +257,22 @@ public class SalesServiceImpl implements SalesService {
                     "Only DRAFT orders can be confirmed; current status: " + order.getOrderStatus());
         }
 
-        // Validate all items and stock
+        // Validate all items and stock with pessimistic locking and ownership verification
         for (SalesOrderItem item : order.getItems()) {
             InventoryItem inventoryItem = item.getInventoryItem();
 
-            // Check available stock
-            if (inventoryItem.getCurrentStock().compareTo(item.getQuantity()) < 0) {
-                throw new InsufficientStockException(
-                        inventoryItem.getItemCode(),
-                        inventoryItem.getCurrentStock(),
-                        item.getQuantity());
-            }
-        }
-
-        // Deduct stock for each item using pessimistic lock and record InventoryTransaction
-        for (SalesOrderItem item : order.getItems()) {
-            InventoryItem inventoryItem = item.getInventoryItem();
-
-            // Use pessimistic lock for stock consistency
+            // Use pessimistic lock on inventory item for stock consistency
             InventoryItem lockedItem = inventoryItemRepository.findByIdAndActiveTrueForUpdate(inventoryItem.getId())
                     .orElseThrow(() -> ResourceNotFoundException.of(ITEM_RESOURCE, "id", inventoryItem.getId()));
 
+            // Verify ownership is MILL_OWNED
+            if (lockedItem.getOwnershipType() == null || !lockedItem.getOwnershipType().equals(OwnershipType.MILL_OWNED)) {
+                throw new IllegalArgumentException(
+                        "Inventory item '%s' is %s and cannot be sold through the sales module".formatted(
+                                lockedItem.getItemCode(), lockedItem.getOwnershipType()));
+            }
+
+            // Check available stock after acquiring the lock
             if (lockedItem.getCurrentStock().compareTo(item.getQuantity()) < 0) {
                 throw new InsufficientStockException(
                         lockedItem.getItemCode(),
@@ -294,7 +292,7 @@ public class SalesServiceImpl implements SalesService {
             transaction.setQuantity(item.getQuantity());
             transaction.setUnitCost(lockedItem.getUnitCost());
             transaction.setTotalCost(item.getQuantity().multiply(lockedItem.getUnitCost()).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
-            transaction.setTransactionDate(java.time.LocalDateTime.now());
+            transaction.setTransactionDate(LocalDateTime.now());
             transaction.setReferenceType(ReferenceType.SALE);
             transaction.setReferenceId(order.getId());
             transaction.setNotes("Stock deducted for sales order " + order.getOrderNumber());
@@ -349,12 +347,18 @@ public class SalesServiceImpl implements SalesService {
     @Override
     @Transactional
     public SalesOrderResponseDTO cancelOrder(Long id) {
-        SalesOrder order = orderRepository.findByIdAndActiveTrue(id)
+        // Use pessimistic write lock on the order to prevent concurrent cancellation
+        SalesOrder order = orderRepository.findByIdAndActiveTrueForUpdate(id)
                 .orElseThrow(() -> ResourceNotFoundException.of(ORDER_RESOURCE, "id", id));
 
         // Only allow cancellation from non-cancelled states
         if (order.getOrderStatus().equals(SalesOrderStatus.CANCELLED)) {
             throw new IllegalArgumentException("Cancelled orders cannot be cancelled again");
+        }
+
+        // Do not allow cancellation of COMPLETED orders
+        if (order.getOrderStatus().equals(SalesOrderStatus.COMPLETED)) {
+            throw new IllegalArgumentException("Completed orders cannot be cancelled");
         }
 
         // If stock was deducted, restore it exactly once
@@ -378,7 +382,7 @@ public class SalesServiceImpl implements SalesService {
                 transaction.setQuantity(item.getQuantity());
                 transaction.setUnitCost(lockedItem.getUnitCost());
                 transaction.setTotalCost(item.getQuantity().multiply(lockedItem.getUnitCost()).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
-                transaction.setTransactionDate(java.time.LocalDateTime.now());
+                transaction.setTransactionDate(LocalDateTime.now());
                 transaction.setReferenceType(ReferenceType.SALE);
                 transaction.setReferenceId(order.getId());
                 transaction.setNotes("Stock restored on cancellation of sales order " + order.getOrderNumber());
@@ -400,7 +404,7 @@ public class SalesServiceImpl implements SalesService {
 
     @Override
     @Transactional
-    public SalesOrderResponseDTO recordPayment(Long id, SalesPaymentRequestDTO payment) {
+    public SalesPayment recordPayment(Long id, SalesPaymentRequestDTO payment) {
         SalesOrder order = orderRepository.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> ResourceNotFoundException.of(ORDER_RESOURCE, "id", id));
 
@@ -423,7 +427,14 @@ public class SalesServiceImpl implements SalesService {
                     "Payment amount (%s) exceeds outstanding amount (%s)".formatted(paymentAmount, outstanding));
         }
 
-        // Record the payment
+        // Record the payment in the payment ledger
+        SalesPayment salesPayment = new SalesPayment();
+        salesPayment.setSalesOrder(order);
+        salesPayment.setAmount(paymentAmount);
+        salesPayment.setPaymentDate(LocalDateTime.now());
+        salesPayment.setNotes(payment.getNotes());
+
+        // Update order paid amount and outstanding in one transaction
         order.setPaidAmount(order.getPaidAmount().add(paymentAmount)
                 .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
 
@@ -441,7 +452,7 @@ public class SalesServiceImpl implements SalesService {
         }
 
         order = orderRepository.saveAndFlush(order);
-        return salesOrderMapper.toResponse(order);
+        return salesPayment;
     }
 
     @Override
