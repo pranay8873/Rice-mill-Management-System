@@ -13,7 +13,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -34,6 +37,7 @@ public class FinancialTransactionController {
             @RequestParam(required = false) String notes,
             @RequestParam(required = false) Long referenceId,
             @RequestParam(required = false) TransactionType referenceType) {
+
         FinancialTransaction transaction = transactionService.recordIncome(
                 accountId, amount, description, paymentMethod, notes, referenceId, referenceType);
         FinancialTransactionResponseDTO dto = transactionMapper.toResponse(transaction);
@@ -50,6 +54,7 @@ public class FinancialTransactionController {
             @RequestParam(required = false) String notes,
             @RequestParam(required = false) Long referenceId,
             @RequestParam(required = false) TransactionType referenceType) {
+
         FinancialTransaction transaction = transactionService.recordExpense(
                 accountId, amount, description, paymentMethod, notes, referenceId, referenceType);
         FinancialTransactionResponseDTO dto = transactionMapper.toResponse(transaction);
@@ -112,13 +117,37 @@ public class FinancialTransactionController {
             @RequestParam("startDate") String startDateStr,
             @RequestParam("endDate") String endDateStr) {
 
-        LocalDateTime startDate = LocalDateTime.parse(startDateStr);
-        LocalDateTime endDate = LocalDateTime.parse(endDateStr);
+        LocalDateTime startDate;
+        LocalDateTime endDate;
+
+        // Try parsing as date-time first (yyyy-MM-ddTHH:mm:ss)
+        try {
+            startDate = LocalDateTime.parse(startDateStr);
+            endDate = LocalDateTime.parse(endDateStr);
+        } catch (Exception e) {
+            // Try parsing as date-only (yyyy-MM-dd)
+            LocalDate startLocalDate;
+            LocalDate endLocalDate;
+            try {
+                startLocalDate = LocalDate.parse(startDateStr, DateTimeFormatter.ISO_LOCAL_DATE);
+                endLocalDate = LocalDate.parse(endDateStr, DateTimeFormatter.ISO_LOCAL_DATE);
+                // Convert date-only to LocalDateTime: start at start of day, end at end of day
+                startDate = startLocalDate.atStartOfDay();
+                endDate = endLocalDate.atTime(LocalTime.MAX);
+            } catch (Exception ex) {
+                // Invalid date format
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.success(HttpStatus.BAD_REQUEST,
+                        "Invalid date format. Use yyyy-MM-dd or yyyy-MM-ddTHH:mm:ss", null));
+            }
+        }
+
         List<FinancialTransaction> transactions = transactionService.filterByDateRange(startDate, endDate);
         List<FinancialTransactionResponseDTO> dtos = transactions.stream()
                 .map(transactionMapper::toResponse)
                 .collect(Collectors.toList());
-        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Transactions filtered by date range successfully", dtos));
+        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK,
+                "Transactions filtered by date range successfully", dtos));
     }
 
     @GetMapping("/payment-method/{method}")
@@ -127,7 +156,8 @@ public class FinancialTransactionController {
         List<FinancialTransactionResponseDTO> dtos = transactions.stream()
                 .map(transactionMapper::toResponse)
                 .collect(Collectors.toList());
-        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Transactions filtered by payment method successfully", dtos));
+        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK,
+                "Transactions filtered by payment method successfully", dtos));
     }
 
     @GetMapping("/search")
@@ -136,6 +166,7 @@ public class FinancialTransactionController {
         List<FinancialTransactionResponseDTO> dtos = transactions.stream()
                 .map(transactionMapper::toResponse)
                 .collect(Collectors.toList());
-        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Transactions searched successfully", dtos));
+        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK,
+                "Transactions searched successfully", dtos));
     }
 }

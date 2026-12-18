@@ -62,6 +62,19 @@ public class AccountController {
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Account deactivated successfully", null));
     }
 
+    @GetMapping("/{id}/balance")
+    public ResponseEntity<ApiResponse<Object>> getAccountBalance(@PathVariable Long id) {
+        Account account = accountService.getAccountById(id);
+        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK,
+                "Account balance retrieved",
+                new Object[]{
+                        account.getId(),
+                        account.getAccountCode(),
+                        account.getAccountName(),
+                        account.getCurrentBalance()
+                }));
+    }
+
     @GetMapping("/type/{type}")
     public ResponseEntity<ApiResponse<List<Account>>> getAccountsByType(@PathVariable AccountType type) {
         List<Account> accounts = accountService.getAccountsByType(type);
