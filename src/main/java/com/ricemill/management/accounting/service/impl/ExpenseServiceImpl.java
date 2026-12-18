@@ -52,19 +52,21 @@ public class ExpenseServiceImpl implements ExpenseService {
         expense.setExpenseCategory(category);
         expense.setAmount(amount);
         expense.setPaymentMethod(paymentMethod != null ? paymentMethod : PaymentMethod.OTHER);
-        expense.setDescription(description);
-        expense.setNotes(notes);
+        expense.setDescription(description != null ? description.trim() : null);
+        expense.setNotes(notes != null ? notes.trim() : null);
         expense.setPosted(false);
         expense = expenseRepository.save(expense);
         return expense;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Expense> getAllExpenses() {
         return expenseRepository.findAllByOrderByExpenseDateDesc();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Expense getExpenseById(Long id) {
         return expenseRepository.findById(id)
                 .orElseThrow(() -> ResourceNotFoundException.of("Expense", "id", id));
@@ -78,7 +80,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         expense.setExpenseCategory(category);
         expense.setAmount(amount);
         expense.setPaymentMethod(paymentMethod != null ? paymentMethod : PaymentMethod.OTHER);
-        expense.setDescription(description);
+        expense.setDescription(description != null ? description.trim() : null);
         expense.setNotes(notes);
         return expenseRepository.save(expense);
     }
@@ -135,16 +137,19 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Expense> filterByCategory(ExpenseCategory category) {
         return expenseRepository.findByExpenseCategoryOrderByExpenseDateDesc(category);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Expense> filterByDateRange(LocalDateTime startDate, LocalDateTime endDate) {
         return expenseRepository.findByExpenseDateBetweenOrderByExpenseDateDesc(startDate, endDate);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Expense> filterByPaymentMethod(PaymentMethod method) {
         // Note: This requires adding paymentMethod field to Expense entity if needed
         // For now return all expenses and filter in memory, or we can skip this
@@ -154,6 +159,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Expense> searchExpenses(String keyword) {
         if (keyword == null || keyword.isBlank()) {
             return getAllExpenses();
@@ -162,6 +168,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Boolean isExpensePosted(Long id) {
         Expense expense = getExpenseById(id);
         return expense.getPosted();

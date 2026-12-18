@@ -28,7 +28,7 @@ public class JournalEntryServiceImpl implements JournalEntryService {
                                     TransactionType referenceType, Long referenceId) {
         JournalEntry entry = new JournalEntry();
         entry.setJournalNumber(journalNumber);
-        entry.setDescription(description);
+        entry.setDescription(description != null ? description.trim() : null);
         entry.setReferenceType(referenceType);
         entry.setReferenceId(referenceId);
         entry.setStatus(JournalEntry.Status.DRAFT);

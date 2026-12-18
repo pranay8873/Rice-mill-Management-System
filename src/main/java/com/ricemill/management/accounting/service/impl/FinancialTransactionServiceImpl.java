@@ -41,7 +41,7 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         String journalNumber = "JE-" + generateTransactionNumber();
         JournalEntry entry = new JournalEntry();
         entry.setJournalNumber(journalNumber);
-        entry.setDescription(description != null ? description : "Income entry");
+        entry.setDescription(description != null ? description.trim() : "Income entry");
         entry.setReferenceType(referenceType);
         entry.setReferenceId(referenceId);
         entry.setStatus(JournalEntry.Status.DRAFT);
@@ -76,9 +76,9 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         transaction.setTransactionType(TransactionType.INCOME);
         transaction.setAccount(account);
         transaction.setAmount(amount);
-        transaction.setDescription(description);
+        transaction.setDescription(description != null ? description.trim() : null);
         transaction.setPaymentMethod(paymentMethod != null ? paymentMethod : PaymentMethod.OTHER);
-        transaction.setNotes(notes);
+        transaction.setNotes(notes != null ? notes.trim() : null);
         transaction.setReferenceType(referenceType);
         transaction.setReferenceId(referenceId);
         transaction = transactionRepository.save(transaction);
@@ -104,7 +104,7 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         String journalNumber = "JE-" + generateTransactionNumber();
         JournalEntry entry = new JournalEntry();
         entry.setJournalNumber(journalNumber);
-        entry.setDescription(description != null ? description : "Expense entry");
+        entry.setDescription(description != null ? description.trim() : "Expense entry");
         entry.setReferenceType(referenceType);
         entry.setReferenceId(referenceId);
         entry.setStatus(JournalEntry.Status.DRAFT);
@@ -139,9 +139,9 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         transaction.setTransactionType(TransactionType.EXPENSE);
         transaction.setAccount(account);
         transaction.setAmount(amount);
-        transaction.setDescription(description);
+        transaction.setDescription(description != null ? description.trim() : null);
         transaction.setPaymentMethod(paymentMethod != null ? paymentMethod : PaymentMethod.OTHER);
-        transaction.setNotes(notes);
+        transaction.setNotes(notes != null ? notes.trim() : null);
         transaction.setReferenceType(referenceType);
         transaction.setReferenceId(referenceId);
         transaction = transactionRepository.save(transaction);
@@ -169,7 +169,7 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         String journalNumber = "JE-" + generateTransactionNumber();
         JournalEntry entry = new JournalEntry();
         entry.setJournalNumber(journalNumber);
-        entry.setDescription(description != null ? description : "Transfer entry");
+        entry.setDescription(description != null ? description.trim() : "Transfer entry");
         entry.setReferenceType(TransactionType.TRANSFER);
         entry.setReferenceId(fromAccountId);
         entry.setStatus(JournalEntry.Status.DRAFT);
@@ -199,9 +199,9 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         transaction.setTransactionType(TransactionType.TRANSFER);
         transaction.setAccount(fromAccount);
         transaction.setAmount(amount);
-        transaction.setDescription(description);
+        transaction.setDescription(description != null ? description.trim() : null);
         transaction.setPaymentMethod(paymentMethod != null ? paymentMethod : PaymentMethod.OTHER);
-        transaction.setNotes(notes);
+        transaction.setNotes(notes != null ? notes.trim() : null);
         transaction.setReferenceType(TransactionType.TRANSFER);
         transaction.setReferenceId(fromAccountId);
         transaction = transactionRepository.save(transaction);
@@ -213,42 +213,94 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
     }
 
     @Override
+    @Transactional(readOnly = true)
     public FinancialTransaction getTransactionById(Long id) {
-        return transactionRepository.findById(id)
+        FinancialTransaction transaction = transactionRepository.findById(id)
                 .orElseThrow(() -> ResourceNotFoundException.of("FinancialTransaction", "id", id));
-    }
-
-    @Override
-    public List<FinancialTransaction> getAllTransactions() {
-        return transactionRepository.findAllByOrderByTransactionDateDesc();
-    }
-
-    @Override
-    public List<FinancialTransaction> searchTransactions(String keyword) {
-        if (keyword == null || keyword.isBlank()) {
-            return getAllTransactions();
+        // Force initialization of account proxy while session is open
+        if (transaction.getAccount() != null) {
+            final String code = transaction.getAccount().getAccountCode();
         }
-        return transactionRepository.findByDescriptionContaining(keyword);
+        return transaction;
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<FinancialTransaction> getAllTransactions() {
+        List<FinancialTransaction> transactions = transactionRepository.findAllByOrderByTransactionDateDesc();
+        for (FinancialTransaction transaction : transactions) {
+            if (transaction.getAccount() != null) {
+                // Force initialization of account proxy while session is open
+                final String code = transaction.getAccount().getAccountCode();
+            }
+        }
+        return transactions;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FinancialTransaction> searchTransactions(String keyword) {
+        List<FinancialTransaction> transactions;
+        if (keyword == null || keyword.isBlank()) {
+            transactions = getAllTransactions();
+        } else {
+            transactions = transactionRepository.findByDescriptionContaining(keyword);
+        }
+        for (FinancialTransaction transaction : transactions) {
+            if (transaction.getAccount() != null) {
+                // Force initialization of account proxy while session is open
+                final String code = transaction.getAccount().getAccountCode();
+            }
+        }
+        return transactions;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<FinancialTransaction> filterByType(TransactionType type) {
-        return transactionRepository.findByTransactionType(type);
+        List<FinancialTransaction> transactions = transactionRepository.findByTransactionType(type);
+        for (FinancialTransaction transaction : transactions) {
+            if (transaction.getAccount() != null) {
+                final String code = transaction.getAccount().getAccountCode();
+            }
+        }
+        return transactions;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FinancialTransaction> filterByAccount(Long accountId) {
-        return transactionRepository.findByAccountIdOrderByTransactionDateDesc(accountId);
+        List<FinancialTransaction> transactions = transactionRepository.findByAccountIdOrderByTransactionDateDesc(accountId);
+        for (FinancialTransaction transaction : transactions) {
+            if (transaction.getAccount() != null) {
+                final String code = transaction.getAccount().getAccountCode();
+            }
+        }
+        return transactions;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FinancialTransaction> filterByDateRange(LocalDateTime startDate, LocalDateTime endDate) {
-        return transactionRepository.findByTransactionDateBetweenOrderByTransactionDateDesc(startDate, endDate);
+        List<FinancialTransaction> transactions = transactionRepository.findByTransactionDateBetweenOrderByTransactionDateDesc(startDate, endDate);
+        for (FinancialTransaction transaction : transactions) {
+            if (transaction.getAccount() != null) {
+                final String code = transaction.getAccount().getAccountCode();
+            }
+        }
+        return transactions;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FinancialTransaction> filterByPaymentMethod(PaymentMethod method) {
-        return transactionRepository.findByPaymentMethod(method);
+        List<FinancialTransaction> transactions = transactionRepository.findByPaymentMethod(method);
+        for (FinancialTransaction transaction : transactions) {
+            if (transaction.getAccount() != null) {
+                final String code = transaction.getAccount().getAccountCode();
+            }
+        }
+        return transactions;
     }
 
     private String generateTransactionNumber() {

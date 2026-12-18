@@ -135,7 +135,7 @@ public class AccountingReportServiceImpl implements AccountingReportService {
     @Override
     public List<Object[]> getTrialBalance(LocalDateTime startDate, LocalDateTime endDate) {
         // Trial Balance: list of account balances calculated from journal entry lines
-        // For each active account, sum debits and credits from posted entries in date range
+        // For each active account, sum debits and credits from posted entries
         List<Account> accounts = accountRepository.findByIsActiveTrueOrderByAccountCodeAsc();
         List<Object[]> trialBalance = accounts.stream()
                 .map(account -> {
@@ -143,21 +143,25 @@ public class AccountingReportServiceImpl implements AccountingReportService {
                     BigDecimal totalDebit = BigDecimal.ZERO;
                     BigDecimal totalCredit = BigDecimal.ZERO;
 
-                    // Get posted journal entries in date range
+                    // Get posted journal entries
                     LocalDate startLocal = startDate != null ? startDate.toLocalDate() : null;
                     LocalDate endLocal = endDate != null ? endDate.toLocalDate() : null;
 
+                    List<JournalEntry> entries;
                     if (startLocal != null && endLocal != null) {
-                        List<JournalEntry> entries = journalEntryRepository.findByStatusAndTransactionDateBetween(JournalEntry.Status.POSTED, startLocal, endLocal);
-                        for (JournalEntry entry : entries) {
-                            for (JournalEntryLine line : entry.getLines()) {
-                                if (line.getAccount().getId().equals(account.getId())) {
-                                    if (line.getDebitAmount() != null) {
-                                        totalDebit = totalDebit.add(line.getDebitAmount());
-                                    }
-                                    if (line.getCreditAmount() != null) {
-                                        totalCredit = totalCredit.add(line.getCreditAmount());
-                                    }
+                        entries = journalEntryRepository.findByStatusAndTransactionDateBetween(JournalEntry.Status.POSTED, startLocal, endLocal);
+                    } else {
+                        entries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED);
+                    }
+
+                    for (JournalEntry entry : entries) {
+                        for (JournalEntryLine line : entry.getLines()) {
+                            if (line.getAccount().getId().equals(account.getId())) {
+                                if (line.getDebitAmount() != null) {
+                                    totalDebit = totalDebit.add(line.getDebitAmount());
+                                }
+                                if (line.getCreditAmount() != null) {
+                                    totalCredit = totalCredit.add(line.getCreditAmount());
                                 }
                             }
                         }

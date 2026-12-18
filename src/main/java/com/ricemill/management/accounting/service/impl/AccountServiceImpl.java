@@ -25,10 +25,10 @@ public class AccountServiceImpl implements AccountService {
     public Account createAccount(String accountCode, String accountName, AccountType accountType,
                                  String description, BigDecimal openingBalance) {
         Account account = new Account();
-        account.setAccountCode(accountCode);
-        account.setAccountName(accountName);
+        account.setAccountCode(accountCode != null ? accountCode.trim() : null);
+        account.setAccountName(accountName != null ? accountName.trim() : null);
         account.setAccountType(accountType);
-        account.setDescription(description);
+        account.setDescription(description != null ? description.trim() : null);
         account.setOpeningBalance(openingBalance);
         account.setCurrentBalance(openingBalance != null ? openingBalance : BigDecimal.ZERO);
         account.setIsActive(true);
@@ -37,11 +37,13 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Account> getAllAccounts() {
         return accountRepository.findByIsActiveTrueOrderByAccountCodeAsc();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Account getAccountById(Long id) {
         return accountRepository.findById(id)
                 .orElseThrow(() -> ResourceNotFoundException.of("Account", "id", id));
@@ -52,9 +54,9 @@ public class AccountServiceImpl implements AccountService {
     public Account updateAccount(Long id, String accountName, AccountType accountType,
                                  String description, BigDecimal currentBalance) {
         Account account = getAccountById(id);
-        account.setAccountName(accountName);
+        account.setAccountName(accountName != null ? accountName.trim() : null);
         account.setAccountType(accountType);
-        account.setDescription(description);
+        account.setDescription(description != null ? description.trim() : null);
         account.setCurrentBalance(currentBalance);
         return accountRepository.save(account);
     }
@@ -68,6 +70,7 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Account> searchAccounts(String keyword) {
         if (keyword == null || keyword.isBlank()) {
             return getAllAccounts();
@@ -77,6 +80,7 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Account> getAccountsByType(AccountType accountType) {
         return accountRepository.findByAccountType(accountType);
     }
