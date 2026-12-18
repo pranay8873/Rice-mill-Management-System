@@ -142,19 +142,30 @@ public class SalesServiceImpl implements SalesService {
         }
 
         // 5. Calculate order totals
+        // Sum of all item-level discounts
+        BigDecimal totalItemDiscounts = BigDecimal.ZERO;
+        for (SalesOrderItem item : order.getItems()) {
+            totalItemDiscounts = totalItemDiscounts.add(item.getDiscountAmount() != null ? item.getDiscountAmount() : ZERO)
+                    .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        }
+
         BigDecimal totalDiscount = request.getDiscountAmount() != null ? request.getDiscountAmount() : ZERO;
         BigDecimal totalTax = BigDecimal.ZERO;
         for (SalesOrderItem item : order.getItems()) {
-            totalTax = totalTax.add(item.getTaxAmount() != null ? item.getTaxAmount() : ZERO).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+            totalTax = totalTax.add(item.getTaxAmount() != null ? item.getTaxAmount() : ZERO)
+                    .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
         }
 
         order.setSubtotal(subtotal.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
-        order.setDiscountAmount(totalDiscount.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
+        // Item discounts + order discount = total discount
+        order.setDiscountAmount(totalItemDiscounts.add(totalDiscount).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
         order.setTaxAmount(totalTax);
-        order.setTotalAmount(
-                order.getSubtotal().subtract(order.getDiscountAmount()).add(order.getTaxAmount())
-                        .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP)
-        );
+        BigDecimal calculatedTotal = order.getSubtotal().subtract(order.getDiscountAmount()).add(order.getTaxAmount())
+                .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        if (calculatedTotal.compareTo(ZERO) < 0) {
+            calculatedTotal = ZERO.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        }
+        order.setTotalAmount(calculatedTotal);
         order.setOutstandingAmount(order.getTotalAmount());
         order.setPaymentStatus(PaymentStatus.UNPAID);
 
@@ -208,6 +219,13 @@ public class SalesServiceImpl implements SalesService {
         }
 
         // Recalculate totals
+        // Sum of all item-level discounts
+        BigDecimal totalItemDiscounts = BigDecimal.ZERO;
+        for (SalesOrderItem item : order.getItems()) {
+            totalItemDiscounts = totalItemDiscounts.add(item.getDiscountAmount() != null ? item.getDiscountAmount() : ZERO)
+                    .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        }
+
         BigDecimal subtotal = ZERO;
         BigDecimal totalTax = ZERO;
         for (SalesOrderItem item : order.getItems()) {
@@ -218,15 +236,16 @@ public class SalesServiceImpl implements SalesService {
         }
 
         order.setSubtotal(subtotal.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
+        // Item discounts + order discount = total discount
+        order.setDiscountAmount(totalItemDiscounts.add(order.getDiscountAmount() != null ? order.getDiscountAmount() : ZERO)
+                .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
         order.setTaxAmount(totalTax);
-        order.setDiscountAmount(
-                order.getDiscountAmount() != null
-                        ? order.getDiscountAmount().setScale(AMOUNT_SCALE, RoundingMode.HALF_UP)
-                        : ZERO.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
-        order.setTotalAmount(
-                order.getSubtotal().subtract(order.getDiscountAmount()).add(order.getTaxAmount())
-                        .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP)
-        );
+        BigDecimal calculatedTotal2 = order.getSubtotal().subtract(order.getDiscountAmount()).add(order.getTaxAmount())
+                .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        if (calculatedTotal2.compareTo(ZERO) < 0) {
+            calculatedTotal2 = ZERO.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        }
+        order.setTotalAmount(calculatedTotal2);
         order.setOutstandingAmount(order.getTotalAmount().subtract(order.getPaidAmount())
                 .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
 
