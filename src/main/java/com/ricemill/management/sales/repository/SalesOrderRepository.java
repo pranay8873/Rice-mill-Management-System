@@ -53,6 +53,19 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     @Query("SELECT SUM(o.paidAmount) FROM SalesOrder o WHERE o.active = true AND o.orderDate >= :startDate AND o.orderDate <= :endDate")
     BigDecimal sumPaidAmountByOrderDateBetweenAndActiveTrue(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
+    @Query("""
+        SELECT
+        o.id,
+        o.orderNumber,
+        o.totalAmount,
+        o.paidAmount,
+        o.outstandingAmount,
+        o.paymentStatus
+    FROM SalesOrder o
+    WHERE o.active = true
+      AND o.outstandingAmount > 0
+    ORDER BY o.orderDate DESC
+""")
     List<Object[]> findOutstandingOrders();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
