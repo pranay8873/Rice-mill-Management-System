@@ -163,6 +163,7 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<SalesOrderResponseDTO> getAllOrders() {
         return orderRepository.findByActiveTrue().stream()
                 .map(salesOrderMapper::toResponse)
@@ -170,12 +171,14 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public SalesOrderResponseDTO getOrderById(Long id) {
         return salesOrderMapper.toResponse(orderRepository.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> ResourceNotFoundException.of(ORDER_RESOURCE, "id", id)));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public SalesOrderResponseDTO getOrderByNumber(String orderNumber) {
         return salesOrderMapper.toResponse(orderRepository.findByOrderNumber(orderNumber)
                 .orElseThrow(() -> ResourceNotFoundException.of(ORDER_RESOURCE, "orderNumber", orderNumber)));
