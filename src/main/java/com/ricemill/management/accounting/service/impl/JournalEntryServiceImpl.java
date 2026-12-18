@@ -41,7 +41,15 @@ public class JournalEntryServiceImpl implements JournalEntryService {
     public JournalEntry getEntryById(Long id) {
         JournalEntry entry = journalEntryRepository.findById(id)
                 .orElseThrow(() -> ResourceNotFoundException.of("JournalEntry", "id", id));
-        // Force initialization of lines collection while session is open
+        // Force initialization of lines collection and their account proxies while session is open
+        if (entry.getLines() != null) {
+            for (JournalEntryLine line : entry.getLines()) {
+                if (line.getAccount() != null) {
+                    // Force initialization by accessing the account code
+                    final String code = line.getAccount().getAccountCode();
+                }
+            }
+        }
         entry.getLines().size();
         return entry;
     }
