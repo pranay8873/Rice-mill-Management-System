@@ -20,6 +20,7 @@ public interface ExpenseService {
                           PaymentMethod paymentMethod, String description, String notes);
 
     void postExpense(Long id);
+    BigDecimal getExpenseAmount(Long id);
 
     List<Expense> filterByCategory(ExpenseCategory category);
 

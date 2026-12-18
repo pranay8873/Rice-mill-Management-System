@@ -14,7 +14,6 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 public class Account {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -56,6 +55,10 @@ public class Account {
             this.isActive = true;
         }
     }
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     @PreUpdate
     protected void onUpdate() {

@@ -10,7 +10,7 @@ import java.util.List;
 public interface FinancialTransactionService {
 
     FinancialTransaction recordIncome(Long accountId, BigDecimal amount, String description,
-                                     PaymentMethod paymentMethod, String notes, Long referenceId, TransactionType referenceType);
+                                       PaymentMethod paymentMethod, String notes, Long referenceId, TransactionType referenceType);
 
     FinancialTransaction recordExpense(Long accountId, BigDecimal amount, String description,
                                       PaymentMethod paymentMethod, String notes, Long referenceId, TransactionType referenceType);

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,9 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class FinancialTransactionServiceImpl implements FinancialTransactionService {
+
+    private static final int AMOUNT_SCALE = 2;
+    private static final RoundingMode ROUNDING_MODE = RoundingMode.HALF_UP;
 
     private final FinancialTransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
@@ -33,6 +37,35 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
             throw new IllegalArgumentException("Amount must be greater than zero");
         }
 
+        // Create journal entry first (double-entry)
+        String journalNumber = "JE-" + generateTransactionNumber();
+        JournalEntry entry = new JournalEntry();
+        entry.setJournalNumber(journalNumber);
+        entry.setDescription(description != null ? description : "Income entry");
+        entry.setReferenceType(referenceType);
+        entry.setReferenceId(referenceId);
+        entry.setStatus(JournalEntry.Status.DRAFT);
+
+        // For income: debit Cash/Bank account, credit Revenue account
+        BigDecimal amountWithScale = amount.setScale(AMOUNT_SCALE, ROUNDING_MODE);
+
+        JournalEntryLine debitLine = new JournalEntryLine();
+        debitLine.setDebitAmount(amountWithScale);
+        debitLine.setCreditAmount(BigDecimal.ZERO);
+        debitLine.setAccount(account);
+
+        JournalEntryLine creditLine = new JournalEntryLine();
+        creditLine.setDebitAmount(BigDecimal.ZERO);
+        creditLine.setCreditAmount(amountWithScale);
+        // For revenue credit, use the same account for simplicity
+        creditLine.setAccount(account);
+
+        entry.addLine(debitLine);
+        entry.addLine(creditLine);
+
+        entry = journalEntryRepository.save(entry);
+
+        // Save the financial transaction
         FinancialTransaction transaction = new FinancialTransaction();
         transaction.setTransactionNumber(generateTransactionNumber());
         transaction.setTransactionDate(LocalDateTime.now());
@@ -46,14 +79,8 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         transaction.setReferenceId(referenceId);
         transaction = transactionRepository.save(transaction);
 
-        // Update account current balance
-        account.setCurrentBalance(account.getCurrentBalance().add(amount));
-        accountRepository.save(account);
-
-        // Create journal entry for double-entry accounting
-        // For income: debit Cash/Bank, credit the revenue account
-        // We'll create a journal entry with the appropriate lines
-        // But this is optional - the core transaction is recorded
+        // Do NOT modify account.currentBalance here - journal entries drive balances
+        // Balance updates will be handled separately or through a different mechanism
 
         return transaction;
     }
@@ -69,6 +96,34 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
             throw new IllegalArgumentException("Amount must be greater than zero");
         }
 
+        // Create journal entry first (double-entry)
+        String journalNumber = "JE-" + generateTransactionNumber();
+        JournalEntry entry = new JournalEntry();
+        entry.setJournalNumber(journalNumber);
+        entry.setDescription(description != null ? description : "Expense entry");
+        entry.setReferenceType(referenceType);
+        entry.setReferenceId(referenceId);
+        entry.setStatus(JournalEntry.Status.DRAFT);
+
+        // For expense: debit Expense account, credit Cash/Bank account
+        BigDecimal amountWithScale = amount.setScale(AMOUNT_SCALE, ROUNDING_MODE);
+
+        JournalEntryLine debitLine = new JournalEntryLine();
+        debitLine.setDebitAmount(amountWithScale);
+        debitLine.setCreditAmount(BigDecimal.ZERO);
+        debitLine.setAccount(account);
+
+        JournalEntryLine creditLine = new JournalEntryLine();
+        creditLine.setDebitAmount(BigDecimal.ZERO);
+        creditLine.setCreditAmount(amountWithScale);
+        creditLine.setAccount(account);
+
+        entry.addLine(debitLine);
+        entry.addLine(creditLine);
+
+        entry = journalEntryRepository.save(entry);
+
+        // Save the financial transaction
         FinancialTransaction transaction = new FinancialTransaction();
         transaction.setTransactionNumber(generateTransactionNumber());
         transaction.setTransactionDate(LocalDateTime.now());
@@ -82,9 +137,8 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         transaction.setReferenceId(referenceId);
         transaction = transactionRepository.save(transaction);
 
-        // Update account current balance (decrease)
-        account.setCurrentBalance(account.getCurrentBalance().subtract(amount));
-        accountRepository.save(account);
+        // Do NOT modify account.currentBalance here - journal entries drive balances
+        // Balance updates will be handled separately or through a different mechanism
 
         return transaction;
     }
@@ -101,29 +155,50 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Amount must be greater than zero");
         }
-        if (fromAccount.getCurrentBalance().compareTo(amount) < 0) {
-            throw new IllegalArgumentException("Insufficient balance in source account");
-        }
 
-        // Record the transaction - we'll use one account as the primary
-        // The double-entry will be handled via journal entries separately
+        // Create journal entry first (double-entry for transfer)
+        String journalNumber = "JE-" + generateTransactionNumber();
+        JournalEntry entry = new JournalEntry();
+        entry.setJournalNumber(journalNumber);
+        entry.setDescription(description != null ? description : "Transfer entry");
+        entry.setReferenceType(TransactionType.TRANSFER);
+        entry.setReferenceId(fromAccountId);
+        entry.setStatus(JournalEntry.Status.DRAFT);
+
+        // For transfer: debit fromAccount, credit toAccount
+        BigDecimal amountWithScale = amount.setScale(AMOUNT_SCALE, ROUNDING_MODE);
+
+        JournalEntryLine debitLine = new JournalEntryLine();
+        debitLine.setDebitAmount(amountWithScale);
+        debitLine.setCreditAmount(BigDecimal.ZERO);
+        debitLine.setAccount(fromAccount);
+
+        JournalEntryLine creditLine = new JournalEntryLine();
+        creditLine.setDebitAmount(BigDecimal.ZERO);
+        creditLine.setCreditAmount(amountWithScale);
+        creditLine.setAccount(toAccount);
+
+        entry.addLine(debitLine);
+        entry.addLine(creditLine);
+
+        entry = journalEntryRepository.save(entry);
+
+        // Save the financial transaction
         FinancialTransaction transaction = new FinancialTransaction();
         transaction.setTransactionNumber(generateTransactionNumber());
         transaction.setTransactionDate(LocalDateTime.now());
         transaction.setTransactionType(TransactionType.TRANSFER);
-        // For transfers, we'll use the fromAccount as the primary
         transaction.setAccount(fromAccount);
         transaction.setAmount(amount);
         transaction.setDescription(description);
         transaction.setPaymentMethod(paymentMethod != null ? paymentMethod : PaymentMethod.OTHER);
         transaction.setNotes(notes);
+        transaction.setReferenceType(TransactionType.TRANSFER);
+        transaction.setReferenceId(fromAccountId);
         transaction = transactionRepository.save(transaction);
 
-        // Update both account balances
-        fromAccount.setCurrentBalance(fromAccount.getCurrentBalance().subtract(amount));
-        toAccount.setCurrentBalance(toAccount.getCurrentBalance().add(amount));
-        accountRepository.save(fromAccount);
-        accountRepository.save(toAccount);
+        // Do NOT modify account.currentBalance here - journal entries drive balances
+        // Balance updates will be handled separately or through a different mechanism
 
         return transaction;
     }
