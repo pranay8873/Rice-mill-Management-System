@@ -117,8 +117,16 @@ public class JournalEntryServiceImpl implements JournalEntryService {
     @Transactional(readOnly = true)
     public List<JournalEntry> getAllEntries() {
         List<JournalEntry> entries = journalEntryRepository.findAllByOrderByTransactionDateDesc();
-        // Force initialization of lines collections
+        // Force initialization of lines collections and their account proxies
         for (JournalEntry entry : entries) {
+            if (entry.getLines() != null) {
+                for (JournalEntryLine line : entry.getLines()) {
+                    if (line.getAccount() != null) {
+                        // Force initialization by accessing the account code
+                        final String code = line.getAccount().getAccountCode();
+                    }
+                }
+            }
             entry.getLines().size();
         }
         return entries;
@@ -129,6 +137,14 @@ public class JournalEntryServiceImpl implements JournalEntryService {
     public List<JournalEntry> getPostedEntries() {
         List<JournalEntry> entries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED);
         for (JournalEntry entry : entries) {
+            if (entry.getLines() != null) {
+                for (JournalEntryLine line : entry.getLines()) {
+                    if (line.getAccount() != null) {
+                        // Force initialization by accessing the account code
+                        final String code = line.getAccount().getAccountCode();
+                    }
+                }
+            }
             entry.getLines().size();
         }
         return entries;
@@ -139,6 +155,14 @@ public class JournalEntryServiceImpl implements JournalEntryService {
     public List<JournalEntry> getDraftEntries() {
         List<JournalEntry> entries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.DRAFT);
         for (JournalEntry entry : entries) {
+            if (entry.getLines() != null) {
+                for (JournalEntryLine line : entry.getLines()) {
+                    if (line.getAccount() != null) {
+                        // Force initialization by accessing the account code
+                        final String code = line.getAccount().getAccountCode();
+                    }
+                }
+            }
             entry.getLines().size();
         }
         return entries;
@@ -154,6 +178,14 @@ public class JournalEntryServiceImpl implements JournalEntryService {
             entries = journalEntryRepository.findByDescriptionContaining(keyword);
         }
         for (JournalEntry entry : entries) {
+            if (entry.getLines() != null) {
+                for (JournalEntryLine line : entry.getLines()) {
+                    if (line.getAccount() != null) {
+                        // Force initialization by accessing the account code
+                        final String code = line.getAccount().getAccountCode();
+                    }
+                }
+            }
             entry.getLines().size();
         }
         return entries;
