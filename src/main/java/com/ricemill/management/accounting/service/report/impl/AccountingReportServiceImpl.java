@@ -4,6 +4,8 @@ import com.ricemill.management.accounting.dto.report.ProfitLossDTO;
 import com.ricemill.management.accounting.entity.*;
 import com.ricemill.management.accounting.enums.*;
 import com.ricemill.management.accounting.repository.*;
+import com.ricemill.management.customer.repository.CustomerRepository;
+import com.ricemill.management.procurement.repository.ProcurementRepository;
 import com.ricemill.management.accounting.service.report.AccountingReportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -11,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -27,6 +30,8 @@ public class AccountingReportServiceImpl implements AccountingReportService {
     private final JournalEntryRepository journalEntryRepository;
     private final JournalEntryLineRepository journalEntryLineRepository;
     private final ExpenseRepository expenseRepository;
+    private final CustomerRepository customerRepository;
+    private final ProcurementRepository procurementRepository;
 
     @Override
     public ProfitLossDTO getProfitLossStatement(LocalDateTime startDate, LocalDateTime endDate) {
@@ -129,22 +134,79 @@ public class AccountingReportServiceImpl implements AccountingReportService {
 
     @Override
     public List<Object[]> getTrialBalance(LocalDateTime startDate, LocalDateTime endDate) {
-        // Trial Balance: list of account balances
+        // Trial Balance: list of account balances calculated from journal entry lines
+        // For each active account, sum debits and credits from posted entries in date range
         List<Account> accounts = accountRepository.findByIsActiveTrueOrderByAccountCodeAsc();
         List<Object[]> trialBalance = accounts.stream()
-                .map(account -> new Object[]{
-                        account.getAccountCode(),
-                        account.getAccountName(),
-                        account.getAccountType(),
-                        account.getCurrentBalance() != null ? account.getCurrentBalance().setScale(AMOUNT_SCALE, RoundingMode.HALF_UP) : BigDecimal.ZERO
+                .map(account -> {
+                    // Calculate balance from journal lines
+                    BigDecimal totalDebit = BigDecimal.ZERO;
+                    BigDecimal totalCredit = BigDecimal.ZERO;
+
+                    // Get posted journal entries in date range
+                    LocalDate startLocal = startDate != null ? startDate.toLocalDate() : null;
+                    LocalDate endLocal = endDate != null ? endDate.toLocalDate() : null;
+
+                    if (startLocal != null && endLocal != null) {
+                        List<JournalEntry> entries = journalEntryRepository.findByStatusAndTransactionDateBetween(JournalEntry.Status.POSTED, startLocal, endLocal);
+                        for (JournalEntry entry : entries) {
+                            for (JournalEntryLine line : entry.getLines()) {
+                                if (line.getAccount().getId().equals(account.getId())) {
+                                    if (line.getDebitAmount() != null) {
+                                        totalDebit = totalDebit.add(line.getDebitAmount());
+                                    }
+                                    if (line.getCreditAmount() != null) {
+                                        totalCredit = totalCredit.add(line.getCreditAmount());
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Net balance = totalDebit - totalCredit
+                    BigDecimal balance = totalDebit.subtract(totalCredit).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+                    return new Object[]{
+                            account.getAccountCode(),
+                            account.getAccountName(),
+                            account.getAccountType(),
+                            balance != null ? balance : BigDecimal.ZERO
+                    };
                 })
                 .collect(Collectors.toList());
 
-        // Add transactions in date range if specified
-        if (startDate != null && endDate != null) {
-            // Could add transaction details here
-        }
+        return trialBalance;
+    }
 
+    @Override
+    public List<Object[]> getTrialBalanceByDate(LocalDate date) {
+        LocalDate targetDate = date != null ? date : LocalDate.now();
+        List<JournalEntry> entries = journalEntryRepository.findByStatusAndTransactionDateBefore(JournalEntry.Status.POSTED, targetDate);
+        List<Account> accounts = accountRepository.findByIsActiveTrueOrderByAccountCodeAsc();
+        List<Object[]> trialBalance = accounts.stream()
+                .map(account -> {
+                    BigDecimal totalDebit = BigDecimal.ZERO;
+                    BigDecimal totalCredit = BigDecimal.ZERO;
+                    for (JournalEntry entry : entries) {
+                        for (JournalEntryLine line : entry.getLines()) {
+                            if (line.getAccount().getId().equals(account.getId())) {
+                                if (line.getDebitAmount() != null) {
+                                    totalDebit = totalDebit.add(line.getDebitAmount());
+                                }
+                                if (line.getCreditAmount() != null) {
+                                    totalCredit = totalCredit.add(line.getCreditAmount());
+                                }
+                            }
+                        }
+                    }
+                    BigDecimal balance = totalDebit.subtract(totalCredit).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+                    return new Object[]{
+                            account.getAccountCode(),
+                            account.getAccountName(),
+                            account.getAccountType(),
+                            balance != null ? balance : BigDecimal.ZERO
+                    };
+                })
+                .collect(Collectors.toList());
         return trialBalance;
     }
 
@@ -184,18 +246,27 @@ public class AccountingReportServiceImpl implements AccountingReportService {
 
     @Override
     public BigDecimal getAccountsReceivable() {
-        // Accounts Receivable = outstanding customer balances
-        // This would typically be derived from customer outstanding balances
-        // For now, return total of expense/liability accounts or 0 as placeholder
-        // TODO: Integrate with customer module for actual receivables
-        return BigDecimal.ZERO;
+        // Accounts Receivable = sum of all active customer outstanding balances
+        List<com.ricemill.management.customer.entity.Customer> customers = customerRepository.findByActiveTrue();
+        BigDecimal totalReceivable = BigDecimal.ZERO;
+        for (com.ricemill.management.customer.entity.Customer customer : customers) {
+            if (customer.getOutstandingBalance() != null) {
+                totalReceivable = totalReceivable.add(customer.getOutstandingBalance());
+            }
+        }
+        return totalReceivable.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
     }
 
     @Override
     public BigDecimal getAccountsPayable() {
-        // Accounts Payable = outstanding vendor/loan balances
-        // For now, return total of liability accounts or 0 as placeholder
-        // TODO: Integrate with procurement/vendor module for actual payables
-        return BigDecimal.ZERO;
+        // Accounts Payable = sum of all procurement balance amounts
+        List<com.ricemill.management.procurement.entity.Procurement> procurements = procurementRepository.findByActiveTrue();
+        BigDecimal totalPayable = BigDecimal.ZERO;
+        for (com.ricemill.management.procurement.entity.Procurement procurement : procurements) {
+            if (procurement.getBalanceAmount() != null) {
+                totalPayable = totalPayable.add(procurement.getBalanceAmount());
+            }
+        }
+        return totalPayable.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
     }
 }

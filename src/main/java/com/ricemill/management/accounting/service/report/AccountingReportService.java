@@ -2,6 +2,7 @@ package com.ricemill.management.accounting.service.report;
 
 import com.ricemill.management.accounting.dto.report.ProfitLossDTO;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -20,8 +21,11 @@ public interface AccountingReportService {
     /** Get Cash flow summary */
     BigDecimal getCashFlowSummary(LocalDateTime startDate, LocalDateTime endDate);
 
-    /** Get Trial Balance */
+    /** Get Trial Balance - calculated from posted journal entry lines as of date */
     List<Object[]> getTrialBalance(LocalDateTime startDate, LocalDateTime endDate);
+
+    /** Get Trial Balance by account as of specific date from journal lines */
+    List<Object[]> getTrialBalanceByDate(LocalDate date);
 
     /** Get Account balance report */
     List<Object[]> getAccountBalanceReport();

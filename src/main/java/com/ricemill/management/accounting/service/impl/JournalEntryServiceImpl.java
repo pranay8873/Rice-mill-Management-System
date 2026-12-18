@@ -67,6 +67,15 @@ public class JournalEntryServiceImpl implements JournalEntryService {
             throw new IllegalArgumentException("Only posted journal entries can be reversed");
         }
 
+        // Check for duplicate reversal - look for existing reversal entries
+        List<JournalEntry> existingEntries = journalEntryRepository.findByReferenceTypeAndReferenceId(
+                entry.getReferenceType().name(), entry.getReferenceId());
+        for (JournalEntry existing : existingEntries) {
+            if (existing.getJournalNumber().startsWith("REV-") && !existing.getId().equals(id)) {
+                throw new IllegalArgumentException("Journal entry has already been reversed");
+            }
+        }
+
         // Create a reversal entry
         JournalEntry reversal = new JournalEntry();
         reversal.setJournalNumber(generateReversalJournalNumber(entry.getJournalNumber()));
