@@ -463,6 +463,7 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<SalesOrderResponseDTO> getOrdersByCustomer(Long customerId) {
         return orderRepository.findByCustomerId(customerId).stream()
                 .map(salesOrderMapper::toResponse)
@@ -470,6 +471,7 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<SalesOrderResponseDTO> getOrdersByStatus(SalesOrderStatus status) {
         return orderRepository.findByOrderStatus(status).stream()
                 .map(salesOrderMapper::toResponse)
@@ -477,6 +479,7 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<SalesOrderResponseDTO> getOrdersByPaymentStatus(PaymentStatus paymentStatus) {
         return orderRepository.findByPaymentStatus(paymentStatus).stream()
                 .map(salesOrderMapper::toResponse)
@@ -484,6 +487,7 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<SalesOrderResponseDTO> getOrdersByDateRange(LocalDate startDate, LocalDate endDate) {
         return orderRepository.findByOrderDateRange(startDate, endDate).stream()
                 .map(salesOrderMapper::toResponse)
@@ -500,7 +504,8 @@ public class SalesServiceImpl implements SalesService {
                 .toList();
     }
 
-        @Override
+    @Override
+    @Transactional(readOnly = true)
     public SalesOrderSummaryDTO getOrderSummary(Long id) {
         SalesOrder order = orderRepository.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> ResourceNotFoundException.of(ORDER_RESOURCE, "id", id));
