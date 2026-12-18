@@ -37,9 +37,13 @@ public class JournalEntryServiceImpl implements JournalEntryService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public JournalEntry getEntryById(Long id) {
-        return journalEntryRepository.findById(id)
+        JournalEntry entry = journalEntryRepository.findById(id)
                 .orElseThrow(() -> ResourceNotFoundException.of("JournalEntry", "id", id));
+        // Force initialization of lines collection while session is open
+        entry.getLines().size();
+        return entry;
     }
 
     @Override
@@ -110,35 +114,60 @@ public class JournalEntryServiceImpl implements JournalEntryService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<JournalEntry> getAllEntries() {
-        return journalEntryRepository.findAllByOrderByTransactionDateDesc();
-    }
-
-    @Override
-    public List<JournalEntry> getPostedEntries() {
-        return journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED);
-    }
-
-    @Override
-    public List<JournalEntry> getDraftEntries() {
-        return journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.DRAFT);
-    }
-
-    @Override
-    public List<JournalEntry> searchEntries(String keyword) {
-        if (keyword == null || keyword.isBlank()) {
-            return getAllEntries();
+        List<JournalEntry> entries = journalEntryRepository.findAllByOrderByTransactionDateDesc();
+        // Force initialization of lines collections
+        for (JournalEntry entry : entries) {
+            entry.getLines().size();
         }
-        return journalEntryRepository.findByDescriptionContaining(keyword);
+        return entries;
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<JournalEntry> getPostedEntries() {
+        List<JournalEntry> entries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED);
+        for (JournalEntry entry : entries) {
+            entry.getLines().size();
+        }
+        return entries;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<JournalEntry> getDraftEntries() {
+        List<JournalEntry> entries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.DRAFT);
+        for (JournalEntry entry : entries) {
+            entry.getLines().size();
+        }
+        return entries;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<JournalEntry> searchEntries(String keyword) {
+        List<JournalEntry> entries;
+        if (keyword == null || keyword.isBlank()) {
+            entries = getAllEntries();
+        } else {
+            entries = journalEntryRepository.findByDescriptionContaining(keyword);
+        }
+        for (JournalEntry entry : entries) {
+            entry.getLines().size();
+        }
+        return entries;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Boolean isEntryBalanced(Long id) {
         JournalEntry entry = getEntryById(id);
         return entry.isBalanced();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<JournalEntryLine> getEntryLines(Long id) {
         JournalEntry entry = getEntryById(id);
         return entry.getLines();

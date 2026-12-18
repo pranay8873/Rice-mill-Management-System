@@ -10,6 +10,7 @@ import com.ricemill.management.accounting.entity.Account;
 import com.ricemill.management.accounting.enums.AccountType;
 import com.ricemill.management.accounting.repository.ExpenseRepository;
 import com.ricemill.management.accounting.repository.AccountRepository;
+import com.ricemill.management.accounting.repository.JournalEntryRepository;
 import com.ricemill.management.accounting.service.ExpenseService;
 import com.ricemill.management.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -27,10 +28,13 @@ public class ExpenseServiceImpl implements ExpenseService {
 
     private final ExpenseRepository expenseRepository;
     private final AccountRepository accountRepository;
+    private final JournalEntryRepository journalEntryRepository;
 
-    public ExpenseServiceImpl(ExpenseRepository expenseRepository, AccountRepository accountRepository) {
+    public ExpenseServiceImpl(ExpenseRepository expenseRepository, AccountRepository accountRepository,
+                             JournalEntryRepository journalEntryRepository) {
         this.expenseRepository = expenseRepository;
         this.accountRepository = accountRepository;
+        this.journalEntryRepository = journalEntryRepository;
     }
 
     @Override
@@ -97,17 +101,26 @@ public class ExpenseServiceImpl implements ExpenseService {
         BigDecimal amount = expense.getAmount();
         BigDecimal amountWithScale = amount.setScale(2, RoundingMode.HALF_UP);
 
-        // For posted expense: debit Expense account, credit Cash/Bank account
-        // Find a cash/asset account to credit
+        // For posted expense: debit Expense account, credit Cash/Asset account
+        // Find an Expense account for debit
+        Account expenseAccount = accountRepository.findByAccountType(AccountType.EXPENSE).stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No Expense account configured."));
+
+        // Find a Cash/Asset account for credit
         Account cashAccount = accountRepository.findByAccountType(AccountType.ASSET).stream()
                 .findFirst()
                 .orElseGet(() -> accountRepository.findByIsActiveTrueOrderByAccountCodeAsc().stream().findFirst()
                         .orElse(null));
 
+        if (cashAccount == null) {
+            throw new IllegalStateException("No Cash/Asset account configured.");
+        }
+
         JournalEntryLine debitLine = new JournalEntryLine();
         debitLine.setDebitAmount(amountWithScale);
         debitLine.setCreditAmount(BigDecimal.ZERO);
-        debitLine.setAccount(cashAccount);
+        debitLine.setAccount(expenseAccount);
 
         JournalEntryLine creditLine = new JournalEntryLine();
         creditLine.setDebitAmount(BigDecimal.ZERO);
@@ -117,9 +130,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         entry.addLine(debitLine);
         entry.addLine(creditLine);
 
-        // Note: journalEntryRepository would need to be injected - skipping for now
-        // The core expense posting is preserved
-
+        entry = journalEntryRepository.save(entry);
         expenseRepository.save(expense);
     }
 
