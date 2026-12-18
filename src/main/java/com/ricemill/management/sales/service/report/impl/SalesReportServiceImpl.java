@@ -39,6 +39,10 @@ public class SalesReportServiceImpl implements SalesReportService {
         BigDecimal totalSalesAmount = BigDecimal.ZERO;
         BigDecimal totalPaidAmount = BigDecimal.ZERO;
         for (SalesOrder order : allOrders) {
+            // Cancelled orders do not contribute to sales totals
+            if (order.getOrderStatus() == SalesOrderStatus.CANCELLED) {
+                continue;
+            }
             if (order.getTotalAmount() != null) {
                 totalSalesAmount = totalSalesAmount.add(order.getTotalAmount());
             }
@@ -62,31 +66,72 @@ public class SalesReportServiceImpl implements SalesReportService {
 
     @Override
     public SalesSummaryDTO getSalesSummaryByDateRange(LocalDate startDate, LocalDate endDate) {
-        // Use findByOrderDateRangeAndActiveTrue to get orders in date range
-        long ordersInRange = orderRepository.findByOrderDateRangeAndActiveTrue(startDate, endDate).size();
+        // Validate date range
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("Start date and end date must not be null");
+        }
+        if (startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("Start date must not be after end date");
+        }
 
-        // Calculate totals from the orders in range
+        // Fetch orders once to avoid repeated queries
+        List<SalesOrder> orders = orderRepository.findByOrderDateRangeAndActiveTrue(startDate, endDate);
+
+        // Handle empty dataset
+        if (orders == null || orders.isEmpty()) {
+            return new SalesSummaryDTO(
+                    0, 0, 0, 0,
+                    BigDecimal.ZERO,
+                    BigDecimal.ZERO,
+                    BigDecimal.ZERO,
+                    0
+            );
+        }
+
+        long totalOrders = orders.size();
+        long confirmedOrders = 0;
+        long completedOrders = 0;
+        long cancelledOrders = 0;
+        long partiallyPaidOrders = 0;
+
         BigDecimal totalSalesAmount = BigDecimal.ZERO;
         BigDecimal totalPaidAmount = BigDecimal.ZERO;
-        for (SalesOrder order : orderRepository.findByOrderDateRangeAndActiveTrue(startDate, endDate)) {
-            if (order.getTotalAmount() != null) {
-                totalSalesAmount = totalSalesAmount.add(order.getTotalAmount());
+
+        for (SalesOrder order : orders) {
+            // Count status breakdowns
+            if (order.getOrderStatus() == SalesOrderStatus.CONFIRMED) {
+                confirmedOrders++;
+            } else if (order.getOrderStatus() == SalesOrderStatus.COMPLETED) {
+                completedOrders++;
+            } else if (order.getOrderStatus() == SalesOrderStatus.CANCELLED) {
+                cancelledOrders++;
             }
-            if (order.getPaidAmount() != null) {
-                totalPaidAmount = totalPaidAmount.add(order.getPaidAmount());
+            if (order.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID) {
+                partiallyPaidOrders++;
+            }
+
+            // Cancelled orders do not contribute to sales totals
+            if (order.getOrderStatus() != SalesOrderStatus.CANCELLED) {
+                if (order.getTotalAmount() != null) {
+                    totalSalesAmount = totalSalesAmount.add(order.getTotalAmount());
+                }
+                if (order.getPaidAmount() != null) {
+                    totalPaidAmount = totalPaidAmount.add(order.getPaidAmount());
+                }
             }
         }
+
         BigDecimal totalOutstandingAmount = totalSalesAmount.subtract(totalPaidAmount);
 
         return new SalesSummaryDTO(
-                ordersInRange,
-                0, // Would need additional queries for status breakdown
-                0,
-                0,
+                totalOrders,
+                confirmedOrders,
+                completedOrders,
+                cancelledOrders,
                 totalSalesAmount,
                 totalPaidAmount,
                 totalOutstandingAmount,
-                0
+                partiallyPaidOrders
         );
     }
 
@@ -97,7 +142,6 @@ public class SalesReportServiceImpl implements SalesReportService {
 
     @Override
     public List<Object[]> getOrderPaymentStatus() {
-        // Use a query to find partial paid orders
-        return java.util.Collections.emptyList(); // Placeholder
+        return orderRepository.findOrderPaymentStatus();
     }
 }

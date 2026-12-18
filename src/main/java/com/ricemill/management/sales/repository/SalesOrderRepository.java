@@ -74,4 +74,7 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
 
     @Query("SELECT o FROM SalesOrder o WHERE o.active = true AND (o.orderNumber LIKE %:keyword% OR o.notes LIKE %:keyword% OR CAST(o.id AS string) LIKE %:keyword%)")
     List<SalesOrder> searchByKeyword(@Param("keyword") String keyword);
+
+    @Query("SELECT o.id, o.orderNumber, o.totalAmount, o.paidAmount, o.outstandingAmount, o.paymentStatus, o.orderStatus FROM SalesOrder o WHERE o.active = true")
+    List<Object[]> findOrderPaymentStatus();
 }
