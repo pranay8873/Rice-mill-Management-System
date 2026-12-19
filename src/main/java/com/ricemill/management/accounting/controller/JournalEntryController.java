@@ -7,6 +7,7 @@ import com.ricemill.management.accounting.mapper.JournalEntryMapper;
 import com.ricemill.management.accounting.service.JournalEntryService;
 import com.ricemill.management.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,12 +20,14 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/v1/accounting/journal-entries")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT', 'MANAGER')")
 public class JournalEntryController {
 
     private final JournalEntryService journalEntryService;
     private final JournalEntryMapper journalEntryMapper;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<JournalEntryResponseDTO>> createEntry(
             @RequestParam String journalNumber,
             @RequestParam(required = false) String description,
@@ -45,6 +48,7 @@ public class JournalEntryController {
     }
 
     @PatchMapping("/{id}/post")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<JournalEntryResponseDTO>> postEntry(@PathVariable Long id) {
         JournalEntry entry = journalEntryService.postEntry(id);
         JournalEntryResponseDTO dto = journalEntryMapper.toResponse(entry);
@@ -52,6 +56,7 @@ public class JournalEntryController {
     }
 
     @PatchMapping("/{id}/reverse")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<JournalEntryResponseDTO>> reverseEntry(@PathVariable Long id) {
         JournalEntry reversal = journalEntryService.reverseEntry(id);
         JournalEntryResponseDTO dto = journalEntryMapper.toResponse(reversal);

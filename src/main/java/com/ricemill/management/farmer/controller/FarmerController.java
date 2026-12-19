@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,11 +28,13 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/farmers")
 @RequiredArgsConstructor
+@PreAuthorize("isAuthenticated()")
 public class FarmerController {
 
     private final FarmerService farmerService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<FarmerResponseDTO>> registerFarmer(
             @Valid @RequestBody FarmerRequestDTO request) {
 
@@ -53,6 +56,7 @@ public class FarmerController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<FarmerResponseDTO>> updateFarmer(
             @PathVariable Long id,
             @Valid @RequestBody FarmerRequestDTO request) {
@@ -62,6 +66,7 @@ public class FarmerController {
     }
 
     @PatchMapping("/{id}/deactivate")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<FarmerResponseDTO>> deactivateFarmer(@PathVariable Long id) {
         FarmerResponseDTO farmer = farmerService.deactivateFarmer(id);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Farmer deactivated successfully", farmer));

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,11 +31,13 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/procurements")
 @RequiredArgsConstructor
+@PreAuthorize("isAuthenticated()")
 public class ProcurementController {
 
     private final ProcurementService procurementService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<ProcurementResponseDTO>> createProcurement(
             @Valid @RequestBody ProcurementRequestDTO request) {
 
@@ -56,6 +59,7 @@ public class ProcurementController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<ProcurementResponseDTO>> updateProcurement(
             @PathVariable Long id,
             @Valid @RequestBody ProcurementRequestDTO request) {
@@ -65,6 +69,7 @@ public class ProcurementController {
     }
 
     @PatchMapping("/{id}/deactivate")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<ProcurementResponseDTO>> deactivateProcurement(@PathVariable Long id) {
         ProcurementResponseDTO procurement = procurementService.deactivateProcurement(id);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Procurement deactivated successfully", procurement));

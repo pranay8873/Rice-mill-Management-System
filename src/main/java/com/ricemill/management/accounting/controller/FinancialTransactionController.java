@@ -8,6 +8,7 @@ import com.ricemill.management.accounting.mapper.FinancialTransactionMapper;
 import com.ricemill.management.accounting.service.FinancialTransactionService;
 import com.ricemill.management.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,12 +24,14 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/v1/accounting/transactions")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT', 'MANAGER')")
 public class FinancialTransactionController {
 
     private final FinancialTransactionService transactionService;
     private final FinancialTransactionMapper transactionMapper;
 
     @PostMapping("/income")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<FinancialTransactionResponseDTO>> recordIncome(
             @RequestParam Long accountId,
             @RequestParam BigDecimal amount,
@@ -46,6 +49,7 @@ public class FinancialTransactionController {
     }
 
     @PostMapping("/expense")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<FinancialTransactionResponseDTO>> recordExpense(
             @RequestParam Long accountId,
             @RequestParam BigDecimal amount,
@@ -63,6 +67,7 @@ public class FinancialTransactionController {
     }
 
     @PostMapping("/transfer")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<FinancialTransactionResponseDTO>> recordTransfer(
             @RequestParam Long fromAccountId,
             @RequestParam Long toAccountId,

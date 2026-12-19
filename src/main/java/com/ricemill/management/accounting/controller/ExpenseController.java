@@ -6,6 +6,7 @@ import com.ricemill.management.accounting.enums.PaymentMethod;
 import com.ricemill.management.accounting.service.ExpenseService;
 import com.ricemill.management.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -17,11 +18,13 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/accounting/expenses")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT', 'MANAGER')")
 public class ExpenseController {
 
     private final ExpenseService expenseService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<Expense>> createExpense(
             @RequestParam ExpenseCategory category,
             @RequestParam BigDecimal amount,
@@ -47,6 +50,7 @@ public class ExpenseController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<Expense>> updateExpense(
             @PathVariable Long id,
             @RequestParam ExpenseCategory category,
@@ -60,6 +64,7 @@ public class ExpenseController {
     }
 
     @PatchMapping("/{id}/post")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<Expense>> postExpense(@PathVariable Long id) {
         expenseService.postExpense(id);
         Expense expense = expenseService.getExpenseById(id);

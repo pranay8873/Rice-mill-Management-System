@@ -17,6 +17,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,12 +25,14 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/sales")
 @RequiredArgsConstructor
+@PreAuthorize("isAuthenticated()")
 public class SalesController {
 
     private final SalesService salesService;
 
     /** POST /api/v1/sales/orders - Create draft order */
     @PostMapping("/orders")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<SalesOrderResponseDTO>> createOrder(
             @Valid @RequestBody SalesOrderRequestDTO request) {
 
@@ -61,6 +64,7 @@ public class SalesController {
 
     /** PUT /api/v1/sales/orders/{id} - Update draft order */
     @PutMapping("/orders/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<SalesOrderResponseDTO>> updateOrder(
             @PathVariable Long id,
             @Valid @RequestBody SalesOrderUpdateDTO request) {
@@ -71,6 +75,7 @@ public class SalesController {
 
     /** PATCH /api/v1/sales/orders/{id}/confirm - Confirm order and deduct stock */
     @PatchMapping("/orders/{id}/confirm")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<SalesOrderResponseDTO>> confirmOrder(@PathVariable Long id) {
         SalesOrderResponseDTO order = salesService.confirmOrder(id);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Order confirmed successfully", order));
@@ -78,6 +83,7 @@ public class SalesController {
 
     /** PATCH /api/v1/sales/orders/{id}/complete - Complete order */
     @PatchMapping("/orders/{id}/complete")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<SalesOrderResponseDTO>> completeOrder(@PathVariable Long id) {
         SalesOrderResponseDTO order = salesService.completeOrder(id);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Order completed successfully", order));
@@ -85,6 +91,7 @@ public class SalesController {
 
     /** PATCH /api/v1/sales/orders/{id}/cancel - Cancel order */
     @PatchMapping("/orders/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<SalesOrderResponseDTO>> cancelOrder(@PathVariable Long id) {
         SalesOrderResponseDTO order = salesService.cancelOrder(id);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Order cancelled successfully", order));
@@ -92,6 +99,7 @@ public class SalesController {
 
     /** POST /api/v1/sales/orders/{id}/payments - Record payment */
     @PostMapping("/orders/{id}/payments")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public ResponseEntity<ApiResponse<SalesOrderResponseDTO>> recordPayment(
             @PathVariable Long id,
             @Valid @RequestBody SalesPaymentRequestDTO payment) {

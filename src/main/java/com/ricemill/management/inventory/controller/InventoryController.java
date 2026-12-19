@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,11 +35,13 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/inventory/items")
 @RequiredArgsConstructor
+@PreAuthorize("isAuthenticated()")
 public class InventoryController {
 
     private final InventoryService inventoryService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ApiResponse<InventoryItemResponseDTO>> createInventoryItem(
             @Valid @RequestBody InventoryItemRequestDTO request) {
 
@@ -60,6 +63,7 @@ public class InventoryController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ApiResponse<InventoryItemResponseDTO>> updateInventoryItem(
             @PathVariable Long id,
             @Valid @RequestBody InventoryItemRequestDTO request) {
@@ -69,12 +73,14 @@ public class InventoryController {
     }
 
     @PatchMapping("/{id}/deactivate")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ApiResponse<InventoryItemResponseDTO>> deactivateInventoryItem(@PathVariable Long id) {
         InventoryItemResponseDTO item = inventoryService.deactivateInventoryItem(id);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Inventory item deactivated successfully", item));
     }
 
     @PostMapping("/{id}/stock-in")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ApiResponse<StockUpdateResponseDTO>> addStock(
             @PathVariable Long id,
             @Valid @RequestBody StockOperationRequestDTO request) {
@@ -84,6 +90,7 @@ public class InventoryController {
     }
 
     @PostMapping("/{id}/stock-out")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ApiResponse<StockUpdateResponseDTO>> reduceStock(
             @PathVariable Long id,
             @Valid @RequestBody StockOperationRequestDTO request) {
@@ -93,6 +100,7 @@ public class InventoryController {
     }
 
     @PostMapping("/{id}/adjust")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ApiResponse<StockUpdateResponseDTO>> adjustStock(
             @PathVariable Long id,
             @Valid @RequestBody StockAdjustmentRequestDTO request) {

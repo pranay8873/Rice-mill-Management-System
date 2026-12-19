@@ -5,6 +5,7 @@ import com.ricemill.management.accounting.enums.AccountType;
 import com.ricemill.management.accounting.service.AccountService;
 import com.ricemill.management.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,11 +16,13 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/accounting/accounts")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT', 'MANAGER')")
 public class AccountController {
 
     private final AccountService accountService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<Account>> createAccount(
             @RequestParam String accountCode,
             @RequestParam String accountName,
@@ -45,6 +48,7 @@ public class AccountController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<Account>> updateAccount(
             @PathVariable Long id,
             @RequestParam(required = false) String accountName,
@@ -57,6 +61,7 @@ public class AccountController {
     }
 
     @PatchMapping("/{id}/deactivate")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ResponseEntity<ApiResponse<Void>> deactivateAccount(@PathVariable Long id) {
         accountService.deactivateAccount(id);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Account deactivated successfully", null));
