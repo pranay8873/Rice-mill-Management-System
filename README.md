@@ -46,7 +46,18 @@ A production-style backend foundation for a Rice Mill Management System, built a
 | JUnit 5 / Mockito / MockMvc | Automated tests |
 | Spring Boot DevTools | Automatic restart during development |
 
-Spring Security / JWT is intentionally **not** included yet.
+## Security
+
+JWT-based authentication and authorization is included:
+
+- Roles: `ADMIN`, `MANAGER`, `ACCOUNTANT`, `OPERATOR` (many-to-many via `user_roles`).
+- Auth endpoints: `POST /api/v1/auth/login`, `/refresh`, `/logout`; `GET /api/v1/auth/me`; `POST /api/v1/auth/change-password`.
+- User management (ADMIN-only): `POST/GET/GET{id}/PUT/PATCH deactivate/PATCH role/PATCH reset-password` under `/api/v1/users`.
+- BCrypt password hashing; 15-min access tokens; 7-day refresh tokens (stored as SHA-256 hashes).
+- Refresh token rotation with reuse detection; logout revokes; password change revokes all refresh tokens.
+- HttpOnly, Secure, SameSite cookies for browser refresh tokens; CSRF protection on refresh/logout.
+- Method-level `@PreAuthorize` on every controller per the authorization matrix.
+- 37 security integration tests (H2, real filters).
 
 ## Project Structure
 

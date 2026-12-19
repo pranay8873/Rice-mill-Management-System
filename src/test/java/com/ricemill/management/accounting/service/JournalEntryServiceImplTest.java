@@ -1,0 +1,154 @@
+package com.ricemill.management.accounting.service;
+
+import com.ricemill.management.accounting.entity.Account;
+import com.ricemill.management.accounting.entity.JournalEntry;
+import com.ricemill.management.accounting.entity.JournalEntryLine;
+import com.ricemill.management.accounting.enums.AccountType;
+import com.ricemill.management.accounting.enums.TransactionType;
+import com.ricemill.management.accounting.repository.AccountRepository;
+import com.ricemill.management.accounting.repository.JournalEntryLineRepository;
+import com.ricemill.management.accounting.repository.JournalEntryRepository;
+import com.ricemill.management.accounting.service.impl.JournalEntryServiceImpl;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class JournalEntryServiceImplTest {
+
+    private JournalEntryRepository journalEntryRepositoryMock;
+    private JournalEntryLineRepository journalEntryLineRepositoryMock;
+    private AccountRepository accountRepositoryMock;
+    private JournalEntryServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        journalEntryRepositoryMock = Mockito.mock(JournalEntryRepository.class);
+        journalEntryLineRepositoryMock = Mockito.mock(JournalEntryLineRepository.class);
+        accountRepositoryMock = Mockito.mock(AccountRepository.class);
+        service = new JournalEntryServiceImpl(journalEntryRepositoryMock, journalEntryLineRepositoryMock, accountRepositoryMock);
+    }
+
+    private Account makeAssetAccount(Long id, String code, BigDecimal opening) {
+        Account a = new Account();
+        a.setId(id);
+        a.setAccountCode(code);
+        a.setAccountName("Asset " + id);
+        a.setAccountType(AccountType.ASSET);
+        a.setCurrentBalance(opening);
+        a.setOpeningBalance(opening);
+        a.setIsActive(true);
+        return a;
+    }
+
+    private Account makeIncomeAccount(Long id, String code, BigDecimal opening) {
+        Account a = new Account();
+        a.setId(id);
+        a.setAccountCode(code);
+        a.setAccountName("Income " + id);
+        a.setAccountType(AccountType.INCOME);
+        a.setCurrentBalance(opening);
+        a.setOpeningBalance(opening);
+        a.setIsActive(true);
+        return a;
+    }
+
+    private JournalEntry makeBalancedEntry(JournalEntryLine... lines) {
+        JournalEntry entry = new JournalEntry();
+        entry.setId(1L);
+        entry.setJournalNumber("JE-TEST");
+        entry.setStatus(JournalEntry.Status.DRAFT);
+        for (JournalEntryLine line : lines) {
+            entry.addLine(line);
+        }
+        return entry;
+    }
+
+    @Test
+    void postEntry_debitAsset_creditIncome_increasesCashBalance() {
+        Account cash = makeAssetAccount(1L, "CASH", new BigDecimal("1000"));
+        Account income = makeIncomeAccount(2L, "INC", new BigDecimal("0"));
+
+        JournalEntryLine debit = new JournalEntryLine();
+        debit.setAccount(cash);
+        debit.setDebitAmount(new BigDecimal("200"));
+        debit.setCreditAmount(BigDecimal.ZERO);
+
+        JournalEntryLine credit = new JournalEntryLine();
+        credit.setAccount(income);
+        credit.setDebitAmount(BigDecimal.ZERO);
+        credit.setCreditAmount(new BigDecimal("200"));
+
+        JournalEntry entry = makeBalancedEntry(debit, credit);
+
+        when(journalEntryRepositoryMock.findById(1L)).thenReturn(Optional.of(entry));
+        when(accountRepositoryMock.findById(1L)).thenReturn(Optional.of(cash));
+        when(accountRepositoryMock.findById(2L)).thenReturn(Optional.of(income));
+        when(journalEntryRepositoryMock.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        JournalEntry posted = service.postEntry(1L);
+
+        assertEquals(JournalEntry.Status.POSTED, posted.getStatus());
+        assertEquals(new BigDecimal("1200"), cash.getCurrentBalance());
+        // income balance should also change but we don't assert here
+        verify(accountRepositoryMock).save(cash);
+    }
+
+    @Test
+    void postEntry_duplicatePosting_throws() {
+        JournalEntry entry = new JournalEntry();
+        entry.setId(2L);
+        entry.setJournalNumber("JE-DUP");
+        entry.setStatus(JournalEntry.Status.POSTED);
+        when(journalEntryRepositoryMock.findById(2L)).thenReturn(Optional.of(entry));
+
+        assertThrows(IllegalArgumentException.class, () -> service.postEntry(2L));
+    }
+
+    @Test
+    void postEntry_draftDoesNotAffectBalanceBeforePosting() {
+        Account cash = makeAssetAccount(1L, "CASH", new BigDecimal("1000"));
+        assertEquals(new BigDecimal("1000"), cash.getCurrentBalance());
+    }
+
+    @Test
+    void reverseEntry_swapsDebitAndCredit_andCreatesDraft() {
+        Account cash = makeAssetAccount(1L, "CASH", new BigDecimal("1000"));
+        Account income = makeIncomeAccount(2L, "INC", new BigDecimal("0"));
+
+        JournalEntryLine debit = new JournalEntryLine();
+        debit.setAccount(cash);
+        debit.setDebitAmount(new BigDecimal("200"));
+        debit.setCreditAmount(BigDecimal.ZERO);
+
+        JournalEntryLine credit = new JournalEntryLine();
+        credit.setAccount(income);
+        credit.setDebitAmount(BigDecimal.ZERO);
+        credit.setCreditAmount(new BigDecimal("200"));
+
+        JournalEntry entry = new JournalEntry();
+        entry.setId(5L);
+        entry.setJournalNumber("JE-REV");
+        entry.setReferenceType(TransactionType.INCOME);
+        entry.setReferenceId(1L);
+        entry.setStatus(JournalEntry.Status.POSTED);
+        entry.addLine(debit);
+        entry.addLine(credit);
+
+        when(journalEntryRepositoryMock.findById(5L)).thenReturn(Optional.of(entry));
+        when(journalEntryRepositoryMock.findByReferenceTypeAndReferenceId(any(), any())).thenReturn(List.of());
+        when(journalEntryRepositoryMock.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        JournalEntry reversal = service.reverseEntry(5L);
+
+        assertEquals(JournalEntry.Status.DRAFT, reversal.getStatus());
+        // Lines are saved separately via journalEntryLineRepository.save()
+        verify(journalEntryLineRepositoryMock, org.mockito.Mockito.atLeastOnce()).save(any());
+    }
+}

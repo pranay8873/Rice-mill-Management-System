@@ -24,3 +24,14 @@ spring:
 
 server:
   port: 8080
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:default-dev-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm}
+      access-token-validity-minutes: 15
+      refresh-token-validity-days: 7
+    admin:
+      username: ${ADMIN_USERNAME:}
+      password: ${ADMIN_PASSWORD:}
+      email: ${ADMIN_EMAIL:admin@ricemill.local}
