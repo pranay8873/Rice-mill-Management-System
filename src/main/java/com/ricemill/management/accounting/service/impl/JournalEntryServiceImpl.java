@@ -1,7 +1,9 @@
 package com.ricemill.management.accounting.service.impl;
 
 import com.ricemill.management.accounting.entity.*;
+import com.ricemill.management.accounting.enums.AccountType;
 import com.ricemill.management.accounting.enums.TransactionType;
+import com.ricemill.management.accounting.repository.AccountRepository;
 import com.ricemill.management.accounting.repository.JournalEntryLineRepository;
 import com.ricemill.management.accounting.service.JournalEntryService;
 import com.ricemill.management.accounting.repository.JournalEntryRepository;
@@ -21,6 +23,7 @@ public class JournalEntryServiceImpl implements JournalEntryService {
 
     private final JournalEntryRepository journalEntryRepository;
     private final JournalEntryLineRepository journalEntryLineRepository;
+    private final AccountRepository accountRepository;
 
     @Override
     @Transactional
@@ -67,6 +70,33 @@ public class JournalEntryServiceImpl implements JournalEntryService {
             throw new IllegalArgumentException("Journal entry must have equal debits and credits before posting");
         }
 
+        // Update account balances based on posted journal lines.
+        // Assets and Expenses increase with debits, decrease with credits.
+        // Liabilities, Equity and Income increase with credits, decrease with debits.
+        if (entry.getLines() != null) {
+            for (JournalEntryLine line : entry.getLines()) {
+                Account account = line.getAccount();
+                if (account == null) continue;
+                // Reload within transaction to preserve optimistic locking
+                Account managed = accountRepository.findById(account.getId())
+                        .orElseThrow(() -> ResourceNotFoundException.of("Account", "id", account.getId()));
+                BigDecimal current = managed.getCurrentBalance() != null ? managed.getCurrentBalance() : BigDecimal.ZERO;
+                BigDecimal debit = line.getDebitAmount() != null ? line.getDebitAmount() : BigDecimal.ZERO;
+                BigDecimal credit = line.getCreditAmount() != null ? line.getCreditAmount() : BigDecimal.ZERO;
+
+                BigDecimal effect = BigDecimal.ZERO;
+                boolean isDebitNormal = managed.getAccountType() == AccountType.ASSET
+                        || managed.getAccountType() == AccountType.EXPENSE;
+                if (debit.compareTo(BigDecimal.ZERO) > 0) {
+                    effect = isDebitNormal ? debit : debit.negate();
+                } else if (credit.compareTo(BigDecimal.ZERO) > 0) {
+                    effect = isDebitNormal ? credit.negate() : credit;
+                }
+                managed.setCurrentBalance(current.add(effect));
+                accountRepository.save(managed);
+            }
+        }
+
         entry.setStatus(JournalEntry.Status.POSTED);
         return journalEntryRepository.save(entry);
     }
@@ -81,7 +111,7 @@ public class JournalEntryServiceImpl implements JournalEntryService {
 
         // Check for duplicate reversal - look for existing reversal entries
         List<JournalEntry> existingEntries = journalEntryRepository.findByReferenceTypeAndReferenceId(
-                entry.getReferenceType().name(), entry.getReferenceId());
+                entry.getReferenceType(), entry.getReferenceId());
         for (JournalEntry existing : existingEntries) {
             if (existing.getJournalNumber().startsWith("REV-") && !existing.getId().equals(id)) {
                 throw new IllegalArgumentException("Journal entry has already been reversed");
@@ -96,17 +126,20 @@ public class JournalEntryServiceImpl implements JournalEntryService {
         reversal.setReferenceId(entry.getReferenceId());
         reversal.setStatus(JournalEntry.Status.DRAFT);
 
+        // Save reversal first so lines can reference a managed entity
+        reversal = journalEntryRepository.save(reversal);
+
         // Copy lines with debit/credit swapped
         for (JournalEntryLine line : entry.getLines()) {
             JournalEntryLine reversalLine = new JournalEntryLine();
-            reversalLine.setJournalEntry(reversal);
+            reversal.addLine(reversalLine);
             reversalLine.setAccount(line.getAccount());
 
             // Swap debit and credit
             BigDecimal originalDebit = line.getDebitAmount();
             BigDecimal originalCredit = line.getCreditAmount();
 
-            if (originalDebit != null && originalCredit.compareTo(BigDecimal.ZERO) == 0) {
+            if (originalDebit != null && originalDebit.compareTo(BigDecimal.ZERO) > 0) {
                 reversalLine.setCreditAmount(originalDebit);
             } else if (originalCredit != null && originalCredit.compareTo(BigDecimal.ZERO) > 0) {
                 reversalLine.setDebitAmount(originalCredit);
@@ -117,7 +150,6 @@ public class JournalEntryServiceImpl implements JournalEntryService {
             journalEntryLineRepository.save(reversalLine);
         }
 
-        reversal = journalEntryRepository.save(reversal);
         return reversal;
     }
 

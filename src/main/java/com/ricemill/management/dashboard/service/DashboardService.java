@@ -9,23 +9,23 @@ import java.util.List;
 public interface DashboardService {
 
     /** Get general overview statistics. */
-    DashboardOverviewDTO getOverview();
+    DashboardOverviewDTO getOverview(String startDate, String endDate);
 
     /** Get procurement statistics. */
-    DashboardProcurementDTO getProcurementStats();
+    DashboardProcurementDTO getProcurementStats(String startDate, String endDate);
 
     /** Get milling statistics. */
-    DashboardMillingDTO getMillingStats();
+    DashboardMillingDTO getMillingStats(String startDate, String endDate);
 
     /** Get inventory statistics. */
-    DashboardInventoryDTO getInventoryStats();
+    DashboardInventoryDTO getInventoryStats(String startDate, String endDate);
 
     /** Get sales statistics. */
-    DashboardSalesDTO getSalesStats();
+    DashboardSalesDTO getSalesStats(String startDate, String endDate);
 
     /** Get accounting statistics. */
-    DashboardAccountingDTO getAccountingStats();
+    DashboardAccountingDTO getAccountingStats(String startDate, String endDate);
 
     /** Get recent activities. */
-    List<DashboardRecentActivityDTO> getRecentActivities();
+    List<DashboardRecentActivityDTO> getRecentActivities(String startDate, String endDate);
 }

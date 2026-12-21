@@ -143,13 +143,25 @@ public class AccountingReportServiceImpl implements AccountingReportService {
                     BigDecimal totalDebit = BigDecimal.ZERO;
                     BigDecimal totalCredit = BigDecimal.ZERO;
 
-                    // Get posted journal entries
-                    LocalDate startLocal = startDate != null ? startDate.toLocalDate() : null;
-                    LocalDate endLocal = endDate != null ? endDate.toLocalDate() : null;
+                    // Opening balance treatment: opening balance is always included as a base.
+                    // Asset/Expense accounts carry a debit normal balance; Liability/Equity/Income
+                    // accounts carry a credit normal balance.
+                    BigDecimal opening = account.getOpeningBalance() != null ? account.getOpeningBalance() : BigDecimal.ZERO;
+                    boolean isDebitNormal = account.getAccountType() == AccountType.ASSET
+                            || account.getAccountType() == AccountType.EXPENSE;
+                    if (isDebitNormal) {
+                        totalDebit = totalDebit.add(opening);
+                    } else {
+                        totalCredit = totalCredit.add(opening);
+                    }
+
+                    // Get posted journal entries within the requested date range
+                    LocalDateTime startDt = startDate != null ? startDate.toLocalDate().atStartOfDay() : null;
+                    LocalDateTime endDt = endDate != null ? endDate.toLocalDate().atTime(23, 59, 59) : null;
 
                     List<JournalEntry> entries;
-                    if (startLocal != null && endLocal != null) {
-                        entries = journalEntryRepository.findByStatusAndTransactionDateBetween(JournalEntry.Status.POSTED, startLocal, endLocal);
+                    if (startDt != null && endDt != null) {
+                        entries = journalEntryRepository.findByStatusAndTransactionDateBetween(JournalEntry.Status.POSTED, startDt, endDt);
                     } else {
                         entries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED);
                     }
@@ -184,12 +196,22 @@ public class AccountingReportServiceImpl implements AccountingReportService {
     @Override
     public List<Object[]> getTrialBalanceByDate(LocalDate date) {
         LocalDate targetDate = date != null ? date : LocalDate.now();
-        List<JournalEntry> entries = journalEntryRepository.findByStatusAndTransactionDateBefore(JournalEntry.Status.POSTED, targetDate);
+        LocalDateTime cutoff = targetDate.atStartOfDay();
+        List<JournalEntry> entries = journalEntryRepository.findByStatusAndTransactionDateBefore(JournalEntry.Status.POSTED, cutoff);
         List<Account> accounts = accountRepository.findByIsActiveTrueOrderByAccountCodeAsc();
         List<Object[]> trialBalance = accounts.stream()
                 .map(account -> {
                     BigDecimal totalDebit = BigDecimal.ZERO;
                     BigDecimal totalCredit = BigDecimal.ZERO;
+                    // Opening balance treatment (see getTrialBalance)
+                    BigDecimal opening = account.getOpeningBalance() != null ? account.getOpeningBalance() : BigDecimal.ZERO;
+                    boolean isDebitNormal = account.getAccountType() == AccountType.ASSET
+                            || account.getAccountType() == AccountType.EXPENSE;
+                    if (isDebitNormal) {
+                        totalDebit = totalDebit.add(opening);
+                    } else {
+                        totalCredit = totalCredit.add(opening);
+                    }
                     for (JournalEntry entry : entries) {
                         for (JournalEntryLine line : entry.getLines()) {
                             if (line.getAccount().getId().equals(account.getId())) {

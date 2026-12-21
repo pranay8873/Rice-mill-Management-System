@@ -16,9 +16,13 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long
 
     List<JournalEntry> findByStatusAndTransactionDateBetween(JournalEntry.Status status, LocalDate startDate, LocalDate endDate);
 
+    List<JournalEntry> findByStatusAndTransactionDateBetween(JournalEntry.Status status, LocalDateTime startDateTime, LocalDateTime endDateTime);
+
     List<JournalEntry> findByStatusAndTransactionDateBefore(JournalEntry.Status status, LocalDate date);
 
-    List<JournalEntry> findByReferenceTypeAndReferenceId(String referenceType, Long referenceId);
+    List<JournalEntry> findByStatusAndTransactionDateBefore(JournalEntry.Status status, LocalDateTime dateTime);
+
+    List<JournalEntry> findByReferenceTypeAndReferenceId(com.ricemill.management.accounting.enums.TransactionType referenceType, Long referenceId);
 
     List<JournalEntry> findByTransactionDateBetweenOrderByTransactionDateDesc(
             LocalDateTime startDate, LocalDateTime endDate);

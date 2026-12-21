@@ -1,6 +1,9 @@
 package com.ricemill.management.dashboard.service.impl;
 
 import com.ricemill.management.accounting.entity.JournalEntry;
+import com.ricemill.management.accounting.entity.Account;
+import com.ricemill.management.accounting.enums.AccountType;
+import com.ricemill.management.accounting.repository.AccountRepository;
 import com.ricemill.management.accounting.repository.JournalEntryRepository;
 import com.ricemill.management.accounting.service.report.AccountingReportService;
 import com.ricemill.management.inventory.entity.InventoryItem;
@@ -11,10 +14,8 @@ import com.ricemill.management.dashboard.dto.*;
 import com.ricemill.management.dashboard.service.DashboardService;
 import com.ricemill.management.farmer.entity.Farmer;
 import com.ricemill.management.farmer.repository.FarmerRepository;
-import com.ricemill.management.inventory.entity.InventoryItem;
 import com.ricemill.management.procurement.entity.Procurement;
 import com.ricemill.management.procurement.repository.ProcurementRepository;
-import com.ricemill.management.reports.controller.AccountingReportController;
 import com.ricemill.management.sales.entity.SalesOrder;
 import com.ricemill.management.sales.repository.SalesOrderRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +41,7 @@ public class DashboardServiceImpl implements DashboardService {
     private final InventoryItemRepository inventoryItemRepository;
     private final MillingBatchRepository millingBatchRepository;
     private final AccountingReportService accountingReportService;
+    private final AccountRepository accountRepository;
 
     public DashboardServiceImpl(FarmerRepository farmerRepository,
                                 ProcurementRepository procurementRepository,
@@ -47,7 +49,8 @@ public class DashboardServiceImpl implements DashboardService {
                                 JournalEntryRepository journalEntryRepository,
                                 InventoryItemRepository inventoryItemRepository,
                                 MillingBatchRepository millingBatchRepository,
-                                AccountingReportService accountingReportService) {
+                                AccountingReportService accountingReportService,
+                                AccountRepository accountRepository) {
         this.farmerRepository = farmerRepository;
         this.procurementRepository = procurementRepository;
         this.salesOrderRepository = salesOrderRepository;
@@ -55,19 +58,37 @@ public class DashboardServiceImpl implements DashboardService {
         this.inventoryItemRepository = inventoryItemRepository;
         this.millingBatchRepository = millingBatchRepository;
         this.accountingReportService = accountingReportService;
+        this.accountRepository = accountRepository;
+    }
+
+    private LocalDate parseDate(String dateStr) {
+        return dateStr != null ? LocalDate.parse(dateStr) : null;
+    }
+
+    private boolean inRange(LocalDate date, LocalDate start, LocalDate end) {
+        if (date == null) return true;
+        if (start != null && date.isBefore(start)) return false;
+        if (end != null && date.isAfter(end)) return false;
+        return true;
     }
 
     @Override
-    public DashboardOverviewDTO getOverview() {
+    public DashboardOverviewDTO getOverview(String startDate, String endDate) {
         DashboardOverviewDTO dto = new DashboardOverviewDTO();
+        LocalDate start = parseDate(startDate);
+        LocalDate end = parseDate(endDate);
 
         // Farmers
-        List<Farmer> allFarmers = farmerRepository.findByActiveTrue();
+        List<Farmer> allFarmers = farmerRepository.findByActiveTrue().stream()
+                .filter(f -> inRange(f.getCreatedAt() != null ? f.getCreatedAt().toLocalDate() : null, start, end))
+                .collect(Collectors.toList());
         dto.setTotalFarmers((long) allFarmers.size());
         dto.setActiveFarmers((long) allFarmers.size());
 
         // Procurement
-        List<Procurement> allProcurements = procurementRepository.findByActiveTrue();
+        List<Procurement> allProcurements = procurementRepository.findByActiveTrue().stream()
+                .filter(p -> inRange(p.getProcurementDate(), start, end))
+                .collect(Collectors.toList());
         dto.setTotalProcurements((long) allProcurements.size());
         BigDecimal totalQty = BigDecimal.ZERO;
         BigDecimal totalValue = BigDecimal.ZERO;
@@ -79,14 +100,17 @@ public class DashboardServiceImpl implements DashboardService {
         dto.setTotalProcurementValue(totalValue);
 
         // Customers - count distinct customers from sales orders
+        List<SalesOrder> allSalesOrders = salesOrderRepository.findByActiveTrue().stream()
+                .filter(s -> inRange(s.getOrderDate(), start, end))
+                .collect(Collectors.toList());
         Set<Long> customerIds = new HashSet<>();
-        for (SalesOrder s : salesOrderRepository.findByActiveTrue()) {
+        for (SalesOrder s : allSalesOrders) {
             customerIds.add(s.getCustomer().getId());
         }
         dto.setTotalCustomers((long) customerIds.size());
 
         // Sales
-        List<SalesOrder> allSales = salesOrderRepository.findByActiveTrue();
+        List<SalesOrder> allSales = allSalesOrders;
         dto.setTotalSales((long) allSales.size());
         BigDecimal totalRevenue = BigDecimal.ZERO;
         for (SalesOrder s : allSales) {
@@ -95,7 +119,9 @@ public class DashboardServiceImpl implements DashboardService {
         dto.setTotalSalesRevenue(totalRevenue);
 
         // Inventory
-        List<InventoryItem> allItems = inventoryItemRepository.findByActiveTrue();
+        List<InventoryItem> allItems = inventoryItemRepository.findByActiveTrue().stream()
+                .filter(i -> inRange(i.getCreatedAt() != null ? i.getCreatedAt().toLocalDate() : null, start, end))
+                .collect(Collectors.toList());
         dto.setTotalInventoryItems((long) allItems.size());
         BigDecimal totalStock = BigDecimal.ZERO;
         for (InventoryItem item : allItems) {
@@ -104,7 +130,9 @@ public class DashboardServiceImpl implements DashboardService {
         dto.setTotalAvailableStock(totalStock);
 
         // Milling
-        List<MillingBatch> allBatches = millingBatchRepository.findByActiveTrue();
+        List<MillingBatch> allBatches = millingBatchRepository.findByActiveTrue().stream()
+                .filter(b -> inRange(b.getMillingDate(), start, end))
+                .collect(Collectors.toList());
         dto.setTotalMillingRecords((long) allBatches.size());
         BigDecimal totalPaddy = BigDecimal.ZERO;
         for (MillingBatch batch : allBatches) {
@@ -116,10 +144,14 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    public DashboardProcurementDTO getProcurementStats() {
+    public DashboardProcurementDTO getProcurementStats(String startDate, String endDate) {
         DashboardProcurementDTO dto = new DashboardProcurementDTO();
+        LocalDate start = parseDate(startDate);
+        LocalDate end = parseDate(endDate);
 
-        List<Procurement> allProcurements = procurementRepository.findByActiveTrue();
+        List<Procurement> allProcurements = procurementRepository.findByActiveTrue().stream()
+                .filter(p -> inRange(p.getProcurementDate(), start, end))
+                .collect(Collectors.toList());
         dto.setProcurementCount((long) allProcurements.size());
 
         BigDecimal totalQty = BigDecimal.ZERO;
@@ -158,10 +190,14 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    public DashboardMillingDTO getMillingStats() {
+    public DashboardMillingDTO getMillingStats(String startDate, String endDate) {
         DashboardMillingDTO dto = new DashboardMillingDTO();
+        LocalDate start = parseDate(startDate);
+        LocalDate end = parseDate(endDate);
 
-        List<MillingBatch> allBatches = millingBatchRepository.findByActiveTrue();
+        List<MillingBatch> allBatches = millingBatchRepository.findByActiveTrue().stream()
+                .filter(b -> inRange(b.getMillingDate(), start, end))
+                .collect(Collectors.toList());
         dto.setTotalOperations((long) allBatches.size());
 
         BigDecimal totalPaddy = BigDecimal.ZERO;
@@ -192,10 +228,14 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    public DashboardInventoryDTO getInventoryStats() {
+    public DashboardInventoryDTO getInventoryStats(String startDate, String endDate) {
         DashboardInventoryDTO dto = new DashboardInventoryDTO();
+        LocalDate start = parseDate(startDate);
+        LocalDate end = parseDate(endDate);
 
-        List<InventoryItem> allItems = inventoryItemRepository.findByActiveTrue();
+        List<InventoryItem> allItems = inventoryItemRepository.findByActiveTrue().stream()
+                .filter(i -> inRange(i.getCreatedAt() != null ? i.getCreatedAt().toLocalDate() : null, start, end))
+                .collect(Collectors.toList());
         dto.setTotalItems((long) allItems.size());
 
         BigDecimal totalStock = BigDecimal.ZERO;
@@ -238,10 +278,14 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    public DashboardSalesDTO getSalesStats() {
+    public DashboardSalesDTO getSalesStats(String startDate, String endDate) {
         DashboardSalesDTO dto = new DashboardSalesDTO();
+        LocalDate start = parseDate(startDate);
+        LocalDate end = parseDate(endDate);
 
-        List<SalesOrder> allSales = salesOrderRepository.findByActiveTrue();
+        List<SalesOrder> allSales = salesOrderRepository.findByActiveTrue().stream()
+                .filter(s -> inRange(s.getOrderDate(), start, end))
+                .collect(Collectors.toList());
         dto.setTotalSalesCount((long) allSales.size());
 
         BigDecimal totalAmount = BigDecimal.ZERO;
@@ -307,23 +351,52 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    public DashboardAccountingDTO getAccountingStats() {
+    public DashboardAccountingDTO getAccountingStats(String startDate, String endDate) {
         DashboardAccountingDTO dto = new DashboardAccountingDTO();
+        LocalDate start = parseDate(startDate);
+        LocalDate end = parseDate(endDate);
+        LocalDateTime startDateTime = start != null ? start.atStartOfDay() : null;
+        LocalDateTime endDateTime = end != null ? end.atTime(23, 59, 59) : null;
 
         // Use accounting report service for income/expenses
-        BigDecimal totalIncome = accountingReportService.getIncomeSummary(null, null);
-        BigDecimal totalExpenses = accountingReportService.getExpenseSummary(null, null);
+        BigDecimal totalIncome = accountingReportService.getIncomeSummary(startDateTime, endDateTime);
+        BigDecimal totalExpenses = accountingReportService.getExpenseSummary(startDateTime, endDateTime);
         BigDecimal receivables = accountingReportService.getAccountsReceivable();
         BigDecimal payables = accountingReportService.getAccountsPayable();
 
-        // Count posted journal entries
-        long postedCount = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED).size();
+        // Count posted journal entries (filter by transaction date in memory to handle
+        // single-date and missing-date cases consistently with LocalDateTime boundaries)
+        long postedCount;
+        List<JournalEntry> postedEntries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED);
+        if (start != null || end != null) {
+            postedCount = postedEntries.stream()
+                    .filter(e -> inRange(e.getTransactionDate() != null ? e.getTransactionDate().toLocalDate() : null, start, end))
+                    .count();
+        } else {
+            postedCount = postedEntries.size();
+        }
 
         dto.setTotalIncome(totalIncome);
         dto.setTotalExpenses(totalExpenses);
         dto.setNetProfit(totalIncome.subtract(totalExpenses));
-        dto.setCashBalance(BigDecimal.ZERO); // placeholder - needs account-specific query
-        dto.setBankBalance(BigDecimal.ZERO); // placeholder - needs account-specific query
+        // Calculate cash and bank balances from active accounts
+        List<Account> accounts = accountRepository.findByIsActiveTrueOrderByAccountCodeAsc();
+        BigDecimal cashBalance = BigDecimal.ZERO;
+        BigDecimal bankBalance = BigDecimal.ZERO;
+        for (Account account : accounts) {
+            if (account.getAccountType() == AccountType.ASSET) {
+                BigDecimal balance = account.getCurrentBalance() != null ? account.getCurrentBalance() : BigDecimal.ZERO;
+                String name = account.getAccountName() != null ? account.getAccountName().toLowerCase() : "";
+                String code = account.getAccountCode() != null ? account.getAccountCode().toLowerCase() : "";
+                if (name.contains("cash") || code.contains("cash")) {
+                    cashBalance = cashBalance.add(balance);
+                } else if (name.contains("bank") || code.contains("bank")) {
+                    bankBalance = bankBalance.add(balance);
+                }
+            }
+        }
+        dto.setCashBalance(cashBalance);
+        dto.setBankBalance(bankBalance);
         dto.setReceivables(receivables);
         dto.setPayables(payables);
         dto.setPostedEntryCount(postedCount);
@@ -332,11 +405,15 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    public List<DashboardRecentActivityDTO> getRecentActivities() {
+    public List<DashboardRecentActivityDTO> getRecentActivities(String startDate, String endDate) {
         List<DashboardRecentActivityDTO> activities = new ArrayList<>();
+        LocalDate start = parseDate(startDate);
+        LocalDate end = parseDate(endDate);
 
         // Farmer registrations - last 5
-        List<Farmer> allFarmersSorted = new ArrayList<>(farmerRepository.findByActiveTrue());
+        List<Farmer> allFarmersSorted = new ArrayList<>(farmerRepository.findByActiveTrue().stream()
+                .filter(f -> inRange(f.getCreatedAt() != null ? f.getCreatedAt().toLocalDate() : null, start, end))
+                .collect(Collectors.toList()));
         allFarmersSorted.sort((a, b) -> {
             if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
             if (a.getCreatedAt() == null) return 1;
@@ -357,7 +434,9 @@ public class DashboardServiceImpl implements DashboardService {
         }
 
         // Procurement transactions - last 5
-        List<Procurement> allProcurementsSorted = new ArrayList<>(procurementRepository.findByActiveTrue());
+        List<Procurement> allProcurementsSorted = new ArrayList<>(procurementRepository.findByActiveTrue().stream()
+                .filter(p -> inRange(p.getProcurementDate(), start, end))
+                .collect(Collectors.toList()));
         allProcurementsSorted.sort((a, b) -> {
             if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
             if (a.getCreatedAt() == null) return 1;
@@ -378,7 +457,9 @@ public class DashboardServiceImpl implements DashboardService {
         }
 
         // Sales transactions - last 5
-        List<SalesOrder> allSalesSorted = new ArrayList<>(salesOrderRepository.findByActiveTrue());
+        List<SalesOrder> allSalesSorted = new ArrayList<>(salesOrderRepository.findByActiveTrue().stream()
+                .filter(s -> inRange(s.getOrderDate(), start, end))
+                .collect(Collectors.toList()));
         allSalesSorted.sort((a, b) -> {
             if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
             if (a.getCreatedAt() == null) return 1;
