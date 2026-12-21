@@ -3,6 +3,8 @@ spring:
     name: rice-mill-management
 
   datasource:
+    # Development defaults only. Production profile (application-prod.yml) requires
+    # DB_URL, DB_USERNAME and DB_PASSWORD without defaults.
     url: ${DB_URL:jdbc:mysql://localhost:3306/rice_mill_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:root}
@@ -28,6 +30,7 @@ server:
 app:
   security:
     jwt:
+      # Development default only. Production profile requires JWT_SECRET (>= 32 bytes).
       secret: ${JWT_SECRET:default-dev-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm}
       access-token-validity-minutes: 15
       refresh-token-validity-days: 7
@@ -35,3 +38,6 @@ app:
       username: ${ADMIN_USERNAME:}
       password: ${ADMIN_PASSWORD:}
       email: ${ADMIN_EMAIL:admin@ricemill.local}
+    admin-setup-key: ${ADMIN_SETUP_KEY:}
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
