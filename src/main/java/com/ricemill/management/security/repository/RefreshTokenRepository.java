@@ -24,7 +24,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE RefreshToken rt SET rt.revoked = true WHERE rt.user.id = :userId")
-    void revokeAllForUserById(@Param("userId") Long userId);
+    int revokeAllForUserById(@Param("userId") Long userId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE RefreshToken rt SET rt.revoked = true WHERE rt.user = :user")
@@ -37,4 +37,20 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("DELETE FROM RefreshToken rt WHERE rt.expiryDate < :now")
     void deleteExpired(@Param("now") LocalDateTime now);
+
+    /**
+     * Read-only find by token hash that does not acquire a pessimistic lock.
+     * Useful in reuse detection paths where we need to read the token
+     * without blocking the REQUIRES_NEW revocation update.
+     */
+    @Query("SELECT rt FROM RefreshToken rt WHERE rt.tokenHash = :tokenHash")
+    Optional<RefreshToken> findByTokenHashForRead(@Param("tokenHash") String tokenHash);
+
+    /**
+     * Delete all refresh tokens belonging to the given user. Used for test cleanup
+     * to avoid broad database cleanup.
+     */
+    @Modifying
+    @Query("DELETE FROM RefreshToken rt WHERE rt.user.id = :userId")
+    void deleteByUserId(@Param("userId") Long userId);
 }

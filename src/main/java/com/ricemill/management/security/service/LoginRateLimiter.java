@@ -5,6 +5,16 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * In-memory login rate limiter.
+ *
+ * <p><strong>Limitation:</strong> This implementation stores attempt counters in a
+ * single JVM's {@link ConcurrentHashMap}. It is therefore effective only when a
+ * single application instance is running. In a multi-instance or clustered
+ * deployment, rate limiting must be backed by a shared store (e.g. Redis) to
+ * enforce limits across all instances. Do not rely on this class for
+ * cross-instance protection.
+ */
 @Service
 public class LoginRateLimiter {
 

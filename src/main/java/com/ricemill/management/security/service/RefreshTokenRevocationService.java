@@ -17,19 +17,16 @@ public class RefreshTokenRevocationService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void revokeAllForUser(User user) {
-        refreshTokenRepository.revokeAllForUserById(user.getId());
+        refreshTokenRepository.revokeAllForUser(user);
+        refreshTokenRepository.flush();
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void revokeAllForUserById(Long userId) {
-        java.util.List<com.ricemill.management.security.entity.RefreshToken> tokens =
-                refreshTokenRepository.findAll().stream()
-                        .filter(t -> t.getUser().getId().equals(userId))
-                        .collect(java.util.stream.Collectors.toList());
-        for (com.ricemill.management.security.entity.RefreshToken t : tokens) {
-            t.setRevoked(true);
-            refreshTokenRepository.save(t);
-        }
+        // Use the repository's bulk update query so every token for the user is
+        // updated in the database, including tokens created in the same persistence
+        // context. clearAutomatically keeps the first-level cache consistent.
+        int updated = refreshTokenRepository.revokeAllForUserById(userId);
         refreshTokenRepository.flush();
     }
 }

@@ -77,10 +77,9 @@ public class RefreshTokenService {
                 .orElseThrow(() -> new UsernameNotFoundException("Refresh token not found"));
 
         if (existing.getRevoked() || existing.getExpiryDate().isBefore(LocalDateTime.now())) {
-            // Token reused/invalid - revoke ALL tokens for the user (reuse detection)
-            User user = existing.getUser();
-            Long userId = user.getId();
-            refreshTokenRevocationService.revokeAllForUserById(userId);
+            // Token reused/invalid. Do NOT call revokeAllForUserById here because
+            // we hold a pessimistic lock on this row and the REQUIRES_NEW update
+            // would deadlock. Instead, throw and let the controller handle revocation.
             throw new UsernameNotFoundException("Refresh token revoked or expired");
         }
 
@@ -118,7 +117,7 @@ public class RefreshTokenService {
     @Transactional(readOnly = true)
     public String getUsernameFromRefreshToken(String refreshToken) {
         String tokenHash = hashToken(refreshToken);
-        RefreshToken token = refreshTokenRepository.findByTokenHash(tokenHash)
+        RefreshToken token = refreshTokenRepository.findByTokenHashForRead(tokenHash)
                 .orElse(null);
         if (token == null || token.getRevoked() || token.getExpiryDate().isBefore(LocalDateTime.now())) {
             return null;
@@ -127,9 +126,39 @@ public class RefreshTokenService {
     }
 
     @Transactional(readOnly = true)
+    public boolean isRevokedRefreshToken(String refreshToken) {
+        String tokenHash = hashToken(refreshToken);
+        RefreshToken token = refreshTokenRepository.findByTokenHashForRead(tokenHash)
+                .orElse(null);
+        if (token == null) return false;
+        return Boolean.TRUE.equals(token.getRevoked())
+                && !token.getExpiryDate().isBefore(LocalDateTime.now());
+    }
+
+    /**
+     * Returns the owning user's ID if the given refresh token is a revoked (but not
+     * expired) token, indicating reuse. Returns null otherwise. Uses a non-locking
+     * read so that the subsequent REQUIRES_NEW revocation is not deadlocked by a
+     * held pessimistic lock.
+     */
+    @Transactional(readOnly = true)
+    public Long getUserIdFromRevokedToken(String refreshToken) {
+        String tokenHash = hashToken(refreshToken);
+        RefreshToken token = refreshTokenRepository.findByTokenHashForRead(tokenHash)
+                .orElse(null);
+        if (token == null || !Boolean.TRUE.equals(token.getRevoked())) {
+            return null;
+        }
+        if (token.getExpiryDate().isBefore(LocalDateTime.now())) {
+            return null;
+        }
+        return token.getUser().getId();
+    }
+
+    @Transactional(readOnly = true)
     public boolean isRevoked(String refreshToken) {
         String tokenHash = hashToken(refreshToken);
-        RefreshToken token = refreshTokenRepository.findByTokenHash(tokenHash)
+        RefreshToken token = refreshTokenRepository.findByTokenHashForRead(tokenHash)
                 .orElse(null);
         if (token == null) return true;
         return token.getRevoked() || token.getExpiryDate().isBefore(LocalDateTime.now());
@@ -138,7 +167,7 @@ public class RefreshTokenService {
     @Transactional(readOnly = true)
     public boolean isValid(String refreshToken) {
         String tokenHash = hashToken(refreshToken);
-        RefreshToken token = refreshTokenRepository.findByTokenHash(tokenHash)
+        RefreshToken token = refreshTokenRepository.findByTokenHashForRead(tokenHash)
                 .orElse(null);
         if (token == null) return false;
         return !token.getRevoked() && !token.getExpiryDate().isBefore(LocalDateTime.now());
