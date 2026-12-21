@@ -31,6 +31,9 @@ public class SecurityConfig {
 
     private final UserDetailsServiceImpl userDetailsService;
 
+    @org.springframework.beans.factory.annotation.Value("${app.security.cors.allowed-origins:}")
+    private String allowedOriginsProperty;
+
     public SecurityConfig(UserDetailsServiceImpl userDetailsService) {
         this.userDetailsService = userDetailsService;
     }
@@ -66,7 +69,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
-                .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/auth/bootstrap-admin").permitAll()
                 // User management - ADMIN only
                 .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
                 // All other endpoints require authentication
@@ -98,7 +101,16 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:5173"));
+        java.util.List<String> origins = new java.util.ArrayList<>();
+        if (allowedOriginsProperty != null && !allowedOriginsProperty.isBlank()) {
+            for (String o : allowedOriginsProperty.split(",")) {
+                String trimmed = o.trim();
+                if (!trimmed.isEmpty()) {
+                    origins.add(trimmed);
+                }
+            }
+        }
+        configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
