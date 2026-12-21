@@ -6,7 +6,10 @@ import com.ricemill.management.security.service.JwtTokenProvider;
 import com.ricemill.management.security.service.LoginRateLimiter;
 import com.ricemill.management.security.service.UserPrincipal;
 import com.ricemill.management.security.service.RefreshTokenService;
+import com.ricemill.management.security.service.RefreshTokenRevocationService;
+import com.ricemill.management.security.dto.BootstrapAdminRequest;
 import com.ricemill.management.security.service.AuthenticationService;
+import com.ricemill.management.security.service.BootstrapAdminService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -15,6 +18,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,8 +50,61 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenService refreshTokenService;
+    private final RefreshTokenRevocationService refreshTokenRevocationService;
     private final AuthenticationService authenticationService;
+    private final BootstrapAdminService bootstrapAdminService;
     private final LoginRateLimiter loginRateLimiter;
+
+    @PostMapping("/bootstrap-admin")
+    public ResponseEntity<ApiResponse<String>> bootstrapAdmin(@Valid @RequestBody BootstrapAdminRequest request,
+                                                             HttpServletRequest httpRequest) {
+
+        // Rate limiting by IP to prevent brute-force setup key guessing
+        String clientIp = httpRequest.getRemoteAddr();
+        if (loginRateLimiter.isBlocked("bootstrap:" + clientIp)) {
+            int remaining = loginRateLimiter.getRemainingLockoutSeconds("bootstrap:" + clientIp);
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(ApiResponse.failure(HttpStatus.TOO_MANY_REQUESTS,
+                            "Too many failed bootstrap attempts. Try again in " + remaining + " seconds.", null));
+        }
+
+        try {
+            bootstrapAdminService.createBootstrapAdmin(
+                    request.getSetupKey(),
+                    request.getUsername(),
+                    request.getPassword(),
+                    request.getEmail(),
+                    request.getFullName()
+            );
+
+            loginRateLimiter.recordSuccess("bootstrap:" + clientIp);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(ApiResponse.success(HttpStatus.CREATED, "Bootstrap administrator created successfully", null));
+        } catch (IllegalStateException e) {
+            // Setup key not configured or admin already exists
+            loginRateLimiter.recordFailure("bootstrap:" + clientIp);
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.failure(HttpStatus.CONFLICT, e.getMessage(), null));
+        } catch (SecurityException e) {
+            // Invalid setup key
+            loginRateLimiter.recordFailure("bootstrap:" + clientIp);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.failure(HttpStatus.UNAUTHORIZED, "Invalid setup key", null));
+        } catch (IllegalArgumentException e) {
+            // Username or email already exists
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.failure(HttpStatus.CONFLICT, e.getMessage(), null));
+        } catch (org.springframework.dao.DataAccessException e) {
+            // Concurrent bootstrap or serialization failure - treat as conflict
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.failure(HttpStatus.CONFLICT,
+                            "Bootstrap could not be completed due to a concurrent request. Try again.", null));
+        } catch (Exception e) {
+            loginRateLimiter.recordFailure("bootstrap:" + clientIp);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.failure(HttpStatus.INTERNAL_SERVER_ERROR, "Bootstrap failed", null));
+        }
+    }
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<String>> login(
@@ -107,6 +164,14 @@ public class AuthController {
         String username = refreshTokenService.getUsernameFromRefreshToken(refreshToken);
 
         if (username == null) {
+            // Reuse detection: the token was not found or is invalid.
+            // Check if it is a revoked (but not expired) token indicating reuse.
+            // If so, revoke all tokens for the owning user in an independent
+            // transaction so the lock held by getUsernameFromRefreshToken is released.
+            Long userId = refreshTokenService.getUserIdFromRevokedToken(refreshToken);
+            if (userId != null) {
+                refreshTokenRevocationService.revokeAllForUserById(userId);
+            }
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.failure(HttpStatus.UNAUTHORIZED, "Invalid refresh token", null));
         }
@@ -131,7 +196,18 @@ public class AuthController {
         }
 
         // Rotate refresh token - invalidate old, issue new one
-        refreshTokenService.rotateRefreshToken(refreshToken, response);
+        try {
+            refreshTokenService.rotateRefreshToken(refreshToken, response);
+        } catch (UsernameNotFoundException e) {
+            // Concurrent reuse: the token was revoked between the initial check and
+            // the lock acquisition. Trigger reuse detection revocation.
+            Long userId = refreshTokenService.getUserIdFromRevokedToken(refreshToken);
+            if (userId != null) {
+                refreshTokenRevocationService.revokeAllForUserById(userId);
+            }
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.failure(HttpStatus.UNAUTHORIZED, "Invalid refresh token", null));
+        }
 
         String newAccessToken = jwtTokenProvider.generateAccessToken(user);
 
