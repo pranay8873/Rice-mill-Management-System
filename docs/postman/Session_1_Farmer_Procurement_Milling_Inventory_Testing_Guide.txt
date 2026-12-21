@@ -1,0 +1,1004 @@
+Rice Mill Management System — Session 1
+Farmer → Procurement → Milling → Inventory Integration Testing Guide
+
+================================================================================
+1. ENVIRONMENT SETUP
+================================================================================
+
+Base URL: http://localhost:8080
+API Root: /api/v1
+
+Required Headers:
+- Content-Type: application/json
+- Accept: application/json
+- Authorization: Bearer {accessToken} (for protected endpoints)
+
+Content-Type and Accept headers:
+- Set Content-Type to application/json for POST/PUT requests with JSON body
+- Set Accept to application/json for all responses
+
+Authentication:
+- Login first to obtain JWT access token
+- Use the token in the Authorization header for all protected endpoints
+- Login endpoint: POST /api/v1/auth/login (public, no auth required)
+- Token expiry: 15 minutes (access), 7 days (refresh)
+
+Postman Environment Variables:
+- baseUrl: http://localhost:8080
+- accessToken: (set after login)
+- farmerId: (set after farmer creation)
+- procurementId: (set after procurement creation)
+- millingBatchId: (set after milling batch creation)
+- inventoryItemId: (set after inventory item creation)
+
+Required database setup:
+- MySQL database "rice_mill_db" must exist
+- Tables created by Hibernate ddl-auto=update on first startup
+- OR run schema: CREATE DATABASE rice_mill_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+Application startup:
+- Default profile uses application.yml (dev profile)
+- Production profile requires SPRING_PROFILES_ACTIVE=prod and env vars
+- Dev defaults: DB_URL=jdbc:mysql://localhost:3306/rice_mill_db, DB_USERNAME=root, DB_PASSWORD=root
+- JWT secret default is insecure for production
+
+Prerequisites / seed data:
+- No manual seed data required; tests create their own data
+- Admin user can be seeded via ADMIN_USERNAME/ADMIN_PASSWORD env vars
+- Login with any registered farmer to get tokens
+
+================================================================================
+2. COMPLETE API REQUEST DOCUMENTATION
+================================================================================
+
+=== FARMER MODULE ===
+
+Module name: Farmer
+API purpose: Register, retrieve, update, and deactivate farmers
+
+1. Register a new farmer
+   HTTP method: POST
+   Complete request URL: {{baseUrl}}/api/v1/farmers
+   Required headers: Content-Type: application/json, Accept: application/json
+   Authentication: None (public endpoint)
+   Path parameters: None
+   Query parameters: None
+   Complete JSON request body:
+   {
+     "fullName": "Full name of the farmer",
+     "phoneNumber": "9876543210",
+     "alternatePhoneNumber": "9876543211",
+     "village": "Village name",
+     "mandal": "Mandal name",
+     "district": "District name",
+     "state": "State name",
+     "pinCode": "123456"
+   }
+   Field-by-field explanation:
+   - fullName: Required. Farmer's full name (2-100 chars)
+   - phoneNumber: Required. 10-digit Indian mobile number starting with 6-9
+   - alternatePhoneNumber: Optional. Also 10-digit format, can be empty
+   - village: Optional. Maximum 100 characters
+   - mandal: Optional. Maximum 100 characters
+   - district: Optional. Maximum 100 characters
+   - state: Optional. Maximum 100 characters
+   - pinCode: Optional. 6-digit PIN code format (empty allowed)
+   Required fields: fullName, phoneNumber
+   Valid example values:
+   fullName: "Ravi Kumar"
+   phoneNumber: "9876543210"
+   Valid HTTP status: 201 Created
+   Complete representative JSON response:
+   {
+     "timestamp": "2026-12-21T...",
+     "status": 201,
+     "message": "Farmer registered successfully",
+     "data": {
+       "id": 1,
+       "farmerCode": "FRM000001",
+       "fullName": "Ravi Kumar",
+       "phoneNumber": "9876543210",
+       "alternatePhoneNumber": "9876543211",
+       "village": "Sample Village",
+       "mandal": "Sample Mandal",
+       "district": "Sample District",
+       "state": "Sample State",
+       "pinCode": "123456",
+       "active": true,
+       "createdAt": "2026-12-21T...",
+       "updatedAt": "2026-12-21T..."
+     }
+   }
+   Important validation errors:
+   - Missing fullName → 400 Bad Request: "Full name is required"
+   - Invalid phoneNumber format → 400 Bad Request: "Phone number must be a valid 10-digit Indian mobile number"
+   - Duplicate phone number → 409 Conflict or 400 with appropriate message
+
+2. Retrieve farmer by ID
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/farmers/{id}
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: isAuthenticated()
+   Path parameters: id (Long) - farmer's database ID
+   Query parameters: None
+   Complete JSON response: See FarmerResponseDTO structure above
+   Valid HTTP status: 200 OK
+   Important: Returns 404 if farmer does not exist
+
+3. Retrieve all farmers
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/farmers
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: isAuthenticated()
+   Path parameters: None
+   Query parameters: None
+   Response: List of FarmerResponseDTO objects
+   Valid HTTP status: 200 OK
+
+4. Update farmer
+   HTTP method: PUT
+   Complete request URL: {{baseUrl}}/api/v1/farmers/{id}
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')
+   Path parameters: id (Long) - farmer's database ID
+   JSON request body: Same fields as register (fullName, phoneNumber, etc.)
+   Field explanation: All fields optional for update; only provided fields are updated
+   Valid HTTP status: 200 OK
+   Returns 404 if farmer not found
+
+5. Deactivate farmer
+   HTTP method: PATCH
+   Complete request URL: {{baseUrl}}/api/v1/farmers/{id}/deactivate
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')
+   Path parameters: id (Long)
+   Request body: None
+   Effect: Sets farmer active=false (soft delete)
+   Valid HTTP status: 200 OK
+   Note: Farmer stays in database; excluded from active lists
+
+6. Search farmers by name
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/farmers/search?name={name}
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: isAuthenticated()
+   Query parameters: name (String) - partial, case-insensitive match
+   Response: List of FarmerResponseDTO matching the name
+   Valid HTTP status: 200 OK
+
+7. Get active farmers
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/farmers/active
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: isAuthenticated()
+   Response: List of only active farmers
+   Valid HTTP status: 200 OK
+
+=== PROCUREMENT MODULE ===
+
+Module name: Procurement
+API purpose: Record paddy procurements from farmers, calculate amounts, track payments
+
+1. Create a new procurement
+   HTTP method: POST
+   Complete request URL: {{baseUrl}}/api/v1/procurements
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')
+   Path parameters: None
+   Query parameters: None
+   Complete JSON request body:
+   {
+     "farmerId": 1,
+     "procurementDate": "2026-12-15",
+     "paddyVariety": "Sona Masuri",
+     "grossWeight": 500.000,
+     "tareWeight": 25.000,
+     "pricePerKg": 20.50,
+     "paidAmount": 0.00,
+     "vehicleNumber": "ABC-123",
+     "notes": "First procurement from this farmer"
+   }
+   Field-by-field explanation:
+   - farmerId: Required. ID of the farmer delivering paddy
+   - procurementDate: Required. Date of procurement (yyyy-MM-dd format)
+   - paddyVariety: Required. Variety of paddy (max 100 chars)
+   - grossWeight: Required. Total weight of paddy in kg (9 digits max, 3 decimals)
+   - tareWeight: Required. Weight of container/vehicle (9 digits max, 3 decimals, >= 0)
+   - pricePerKg: Required. Price per kg in currency (10 digits max, 2 decimals, > 0)
+   - paidAmount: Optional. Amount already paid (12 digits max, 2 decimals, >= 0)
+   - vehicleNumber: Optional. Max 20 characters
+   - notes: Optional. Max 500 characters
+   Required fields: farmerId, procurementDate, paddyVariety, grossWeight, tareWeight, pricePerKg
+   Valid HTTP status: 201 Created
+   Complete representative JSON response:
+   {
+     "timestamp": "2026-12-21T...",
+     "status": 201,
+     "message": "Procurement recorded successfully",
+     "data": {
+       "id": 1,
+       "procurementCode": "PROC-2026-0001",
+       "farmerId": 1,
+       "farmerName": "Ravi Kumar",
+       "farmerPhoneNumber": "9876543210",
+       "procurementDate": "2026-12-15",
+       "paddyVariety": "Sona Masuri",
+       "grossWeight": 500.000,
+       "tareWeight": 25.000,
+       "netWeight": 475.000,
+       "pricePerKg": 20.50,
+       "totalAmount": 10250.00,
+       "paidAmount": 0.00,
+       "balanceAmount": 10250.00,
+       "paymentStatus": "UNPAID",
+       "vehicleNumber": "ABC-123",
+       "notes": "First procurement from this farmer",
+       "createdAt": "2026-12-21T...",
+       "updatedAt": "2026-12-21T..."
+     }
+   }
+   Calculation: netWeight = grossWeight - tareWeight; totalAmount = grossWeight * pricePerKg
+   Important validation errors:
+   - Missing farmerId → 400: "Farmer id is required"
+   - Farmer not found → 404 or appropriate error
+   - Gross weight <= 0 → 400: "Gross weight must be greater than zero"
+   - Tare weight > grossWeight → 400 (service validates)
+   - Invalid paddy variety → 400: "Paddy variety is required"
+   - Insufficient stock (if checking) → 400
+
+2. Retrieve procurement by ID
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/procurements/{id}
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: isAuthenticated()
+   Path parameters: id (Long)
+   Response: ProcurementResponseDTO
+   Valid HTTP status: 200 OK
+   Returns 404 if not found
+
+3. Retrieve all procurements
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/procurements
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Response: List of ProcurementResponseDTO
+   Valid HTTP status: 200 OK
+
+4. Update procurement
+   HTTP method: PUT
+   Complete request URL: {{baseUrl}}/api/v1/procurements/{id}
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')
+   Path parameters: id (Long)
+   JSON body: Same fields as create (partial update allowed)
+   Valid HTTP status: 200 OK
+
+5. Deactivate procurement
+   HTTP method: PATCH
+   Complete request URL: {{baseUrl}}/api/v1/procurements/{id}/deactivate
+   Path parameters: id (Long)
+   Effect: Soft delete similar to farmer deactivation
+   Valid HTTP status: 200 OK
+
+6. Get procurements by farmer
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/procurements/farmer/{farmerId}
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: isAuthenticated()
+   Path parameters: farmerId (Long)
+   Response: List of ProcurementResponseDTO for that farmer
+   Valid HTTP status: 200 OK
+
+7. Get procurements by date range
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/procurements/date-range?startDate=2026-12-01&endDate=2026-12-31
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Query parameters: startDate (LocalDate), endDate (LocalDate)
+   Response: List of procurements within date range
+   Valid HTTP status: 200 OK
+
+8. Search procurements by farmer name
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/procurements/search?farmerName=Ravi
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Query parameters: farmerName (String) - partial match
+   Response: List of procurements matching farmer name
+   Valid HTTP status: 200 OK
+
+9. Get farmer procurement summary
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/procurements/farmer/{farmerId}/summary
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Path parameters: farmerId (Long)
+   Response: FarmerProcurementSummaryDTO
+   {
+     "farmerId": 1,
+     "farmerName": "Ravi Kumar",
+     "totalProcurementCount": 5,
+     "totalNetWeight": 2500.000,
+     "totalProcurementAmount": 51250.00,
+     "totalPaidAmount": 1250.00,
+     "totalBalanceAmount": 48750.00
+   }
+   Valid HTTP status: 200 OK
+
+=== MILLING MODULE ===
+
+Module name: Milling
+API purpose: Record milling batches, calculate outputs and charges
+
+1. Create a new milling batch (direct procurement)
+   HTTP method: POST
+   Complete request URL: {{baseUrl}}/api/v1/milling-batches
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')
+   Path parameters: None
+   JSON request body:
+   {
+     "farmerId": 1,
+     "procurementId": 1,
+     "millingType": "DIRECT_PROCUREMENT",
+     "millingDate": "2026-12-18",
+     "paddyVariety": "Sona Masuri",
+     "inputPaddyWeight": 500.000,
+     "headRiceWeight": 300.000,
+     "brokenRiceWeight": 50.000,
+     "branWeight": 75.000,
+     "huskWeight": 75.000,
+     "millingChargePerKg": 2.50,
+     "paidAmount": 0.00,
+     "notes": "Direct procurement milling"
+   }
+   Field-by-field explanation:
+   - farmerId: Required. ID of the farmer
+   - procurementId: Required for DIRECT_PROCUREMENT; null for CUSTOM_MILLING
+   - millingType: Required. DIRECT_PROCUREMENT or CUSTOM_MILLING
+   - millingDate: Required. Date of milling (yyyy-MM-dd)
+   - paddyVariety: Required. Variety of paddy (max 100 chars)
+   - inputPaddyWeight: Required. Total paddy put into milling (9 digits, 3 decimals, > 0)
+   - headRiceWeight: Required. Weight of head rice output (9 digits, 3 decimals, >= 0)
+   - brokenRiceWeight: Required. Weight of broken rice output (9 digits, 3 decimals, >= 0)
+   - branWeight: Required. Weight of bran output (9 digits, 3 decimals, >= 0)
+   - huskWeight: Required. Weight of husk output (9 digits, 3 decimals, >= 0)
+   - millingChargePerKg: Optional. Charge per kg (10 digits, 2 decimals, >= 0); omit for zero-charge
+   - paidAmount: Optional. Amount paid (12 digits, 2 decimals, >= 0); omit if nothing paid
+   - notes: Optional. Max 500 chars
+   Cross-field rule: procurementId must be present for DIRECT_PROCUREMENT and null for CUSTOM_MILLING
+   Valid HTTP status: 201 Created
+   Complete representative JSON response:
+   {
+     "timestamp": "2026-12-21T...",
+     "status": 201,
+     "message": "Milling batch recorded successfully",
+     "data": {
+       "id": 1,
+       "batchCode": "MILL-2026-0001",
+       "farmerId": 1,
+       "farmerName": "Ravi Kumar",
+       "farmerPhoneNumber": "9876543210",
+       "procurementId": 1,
+       "procurementCode": "PROC-2026-0001",
+       "millingType": "DIRECT_PROCUREMENT",
+       "millingDate": "2026-12-18",
+       "paddyVariety": "Sona Masuri",
+       "inputPaddyWeight": 500.000,
+       "headRiceWeight": 300.000,
+       "brokenRiceWeight": 50.000,
+       "branWeight": 75.000,
+       "huskWeight": 75.000,
+       "totalOutputWeight": 425.000,
+       "processingLossWeight": 75.000,
+       "millingChargePerKg": 2.50,
+       "totalMillingCharge": 1250.00,
+       "paidAmount": 0.00,
+       "balanceAmount": 1250.00,
+       "paymentStatus": "UNPAID",
+       "ownershipType": "MILL_OWNED",
+       "notes": "Direct procurement milling",
+       "createdAt": "2026-12-21T...",
+       "updatedAt": "2026-12-21T..."
+     }
+   }
+   Calculations:
+   - totalOutputWeight = headRiceWeight + brokenRiceWeight + branWeight + huskWeight
+   - processingLossWeight = inputPaddyWeight - totalOutputWeight
+   - totalMillingCharge = inputPaddyWeight * millingChargePerKg (if charge specified)
+   Valid HTTP status: 201 Created
+
+2. Create a new milling batch (custom milling)
+   Same endpoint, but:
+   - procurementId: null (not present/required)
+   - millingType: CUSTOM_MILLING
+   - ownershipType: FARMER_OWNED
+   - farmer owns the output; mill charges only millingChargePerKg if specified
+
+3. Retrieve milling batch by ID
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/milling-batches/{id}
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Path parameters: id (Long)
+   Response: MillingBatchResponseDTO
+   Valid HTTP status: 200 OK
+   Returns 404 if not found
+
+4. Retrieve all milling batches
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/milling-batches
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Response: List of MillingBatchResponseDTO
+   Valid HTTP status: 200 OK
+
+5. Update milling batch
+   HTTP method: PUT
+   Complete request URL: {{baseUrl}}/api/v1/milling-batches/{id}
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')
+   Path parameters: id (Long)
+   JSON body: Partial update of fields
+   Valid HTTP status: 200 OK
+
+6. Deactivate milling batch
+   HTTP method: PATCH
+   Complete request URL: {{baseUrl}}/api/v1/milling-batches/{id}/deactivate
+   Path parameters: id (Long)
+   Effect: Soft delete
+   Valid HTTP status: 200 OK
+
+7. Get milling batches by farmer
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/milling-batches/farmer/{farmerId}
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Path parameters: farmerId (Long)
+   Response: List of MillingBatchResponseDTO
+   Valid HTTP status: 200 OK
+
+8. Get milling batches by procurement
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/milling-batches/procurement/{procurementId}
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Path parameters: procurementId (Long)
+   Response: List of milling batches from that procurement
+   Valid HTTP status: 200 OK
+
+9. Get milling batches by date range
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/milling-batches/date-range?startDate=2026-12-01&endDate=2026-12-31
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Query parameters: startDate, endDate (LocalDate format yyyy-MM-dd)
+   Response: List of batches in date range
+   Valid HTTP status: 200 OK
+
+10. Search milling batches by farmer name
+    HTTP method: GET
+    Complete request URL: {{baseUrl}}/api/v1/milling-batches/search?name=Ravi
+    Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+    Query parameters: farmerName (String)
+    Response: List of batches matching farmer name
+    Valid HTTP status: 200 OK
+
+11. Get farmer milling summary
+    HTTP method: GET
+    Complete request URL: {{baseUrl}}/api/v1/milling-batches/farmer/{farmerId}/summary
+    Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+    Path parameters: farmerId (Long)
+    Response: FarmerMillingSummaryDTO
+    {
+      "farmerId": 1,
+      "farmerName": "Ravi Kumar",
+      "totalBatchCount": 3,
+      "totalInputPaddyWeight": 1500.000,
+      "totalOutputWeight": 1050.000,
+      "totalMillingCharge": 3750.00,
+      "totalPaidAmount": 0.00,
+      "totalBalanceAmount": 3750.00
+    }
+    Valid HTTP status: 200 OK
+
+=== INVENTORY MODULE ===
+
+Module name: Inventory
+API purpose: Manage inventory items, stock movements, and the transaction ledger
+
+1. Create an inventory item
+   HTTP method: POST
+   Complete request URL: {{baseUrl}}/api/v1/inventory/items
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER')
+   Path parameters: None
+   JSON request body:
+   {
+     "itemName": "Head Rice",
+     "category": "HEAD_RICE",
+     "unitOfMeasurement": "KG",
+     "openingStock": 1000.000,
+     "minimumStockLevel": 100.000,
+     "maximumStockLevel": 5000.000,
+     "unitCost": 25.00,
+     "ownershipType": "MILL_OWNED"
+   }
+   Field-by-field explanation:
+   - itemCode: Optional. When omitted, service generates ITM000001 style code; when supplied must be unique
+   - itemName: Required. Name of the inventory item (max 150 chars)
+   - category: Required. InventoryCategory enum value
+   - unitOfMeasurement: Required. UnitOfMeasurement enum (KG, QUINTAL, BAG, PIECE)
+     - KG and QUINTAL are weight-based; BAG and PIECE are not
+   - openingStock: Optional. On create only; seeds initial stock and recorded as STOCK_IN transaction
+   - minimumStockLevel: Required. Reorder point (9 digits, 3 decimals, >= 0)
+   - maximumStockLevel: Required. Max stock capacity (9 digits, 3 decimals, > 0)
+   - unitCost: Required. Cost per unit (10 digits, 2 decimals, >= 0)
+   - ownershipType: Required. "MILL_OWNED" or "FARMER_OWNED"
+   Required fields: itemName, category, unitOfMeasurement, minimumStockLevel, maximumStockLevel, unitCost, ownershipType
+   Valid HTTP status: 201 Created
+   Complete representative JSON response:
+   {
+     "timestamp": "2026-12-21T...",
+     "status": 201,
+     "message": "Inventory item created successfully",
+     "data": {
+       "id": 1,
+       "itemCode": "ITM000001",
+       "itemName": "Head Rice",
+       "category": "HEAD_RICE",
+       "unitOfMeasurement": "KG",
+       "currentStock": 1000.000,
+       "minimumStockLevel": 100.000,
+       "maximumStockLevel": 5000.000,
+       "unitCost": 25.00,
+       "stockValue": 25000.00,
+       "lowStock": false,
+       "active": true,
+       "createdAt": "2026-12-21T...",
+       "updatedAt": "2026-12-21T..."
+     }
+   }
+   Note: stockValue = currentStock * unitCost; lowStock = currentStock <= minimumStockLevel
+   Valid HTTP status: 201 Created
+
+2. Retrieve all inventory items
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/inventory/items
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Response: List of InventoryItemResponseDTO
+   Valid HTTP status: 200 OK
+
+3. Retrieve inventory item by ID
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/inventory/items/{id}
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Path parameters: id (Long)
+   Response: InventoryItemResponseDTO
+   Valid HTTP status: 200 OK
+   Returns 404 if not found
+
+4. Update inventory item
+   HTTP method: PUT
+   Complete request URL: {{baseUrl}}/api/v1/inventory/items/{id}
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER')
+   Path parameters: id (Long)
+   JSON body: Partial update of fields (itemCode cannot be changed on update)
+   Valid HTTP status: 200 OK
+
+5. Deactivate inventory item
+   HTTP method: PATCH
+   Complete request URL: {{baseUrl}}/api/v1/inventory/items/{id}/deactivate
+   Path parameters: id (Long)
+   Effect: Sets active=false
+   Valid HTTP status: 200 OK
+
+6. Add stock (stock-in)
+   HTTP method: POST
+   Complete request URL: {{baseUrl}}/api/v1/inventory/items/{id}/stock-in
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER')
+   Path parameters: id (Long) - inventory item ID
+   JSON request body:
+   {
+     "quantity": 500.000,
+     "unitCost": 25.00,
+     "referenceType": "MILLING_BATCH",
+     "referenceId": 1,
+     "notes": "Milling batch output posted"
+   }
+   Field explanation:
+   - quantity: Required. Quantity being added (9 digits, 3 decimals, > 0)
+   - unitCost: Optional. If omitted, uses item's current unitCost
+   - referenceType: Optional. Defaults to MANUAL; enum includes MILLING_BATCH, PROCUREMENT, MANUAL
+   - referenceId: Optional. ID of the source document (milling batch, procurement, etc.)
+   - notes: Optional. Max 500 chars
+   Valid HTTP status: 200 OK
+   Complete representative JSON response:
+   {
+     "timestamp": "2026-12-21T...",
+     "status": 200,
+     "message": "Stock added successfully",
+     "data": {
+       "item": { ... full InventoryItemResponseDTO ... },
+       "transaction": { ... InventoryTransactionResponseDTO ... },
+       "previousStock": 1000.000
+     }
+   }
+   Effect: Increases currentStock by quantity; writes STOCK_IN transaction
+
+7. Reduce stock (stock-out)
+   HTTP method: POST
+   Complete request URL: {{baseUrl}}/api/v1/inventory/items/{id}/stock-out
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER')
+   Path parameters: id (Long)
+   JSON request body:
+   {
+     "quantity": 200.000,
+     "unitCost": 25.00,
+     "referenceType": "MILLING_BATCH",
+     "referenceId": 1,
+     "notes": "Sold head rice"
+   }
+   Field explanation: Same structure as stock-in, but decreases currentStock
+   Effect: Decreases currentStock by quantity; writes STOCK_OUT transaction
+   Validation: Cannot reduce stock below 0; returns appropriate error if insufficient stock
+   Valid HTTP status: 200 OK
+
+8. Adjust stock
+   HTTP method: POST
+   Complete request URL: {{baseUrl}}/api/v1/inventory/items/{id}/adjust
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER')
+   Path parameters: id (Long)
+   JSON request body:
+   {
+     "newQuantity": 800.000,
+     "reason": "Physical count adjustment",
+     "unitCost": 25.00
+   }
+   Field explanation:
+   - newQuantity: Required. New stock level after adjustment (9 digits, 3 decimals, >= 0)
+   - reason: Required. Justification for adjustment (max 500 chars)
+   - unitCost: Optional. If omitted, uses item's current unit cost
+   Effect: Calculates difference (newQuantity - currentStock) and writes ADJUSTMENT transaction
+   Valid HTTP status: 200 OK
+
+9. Get current stock
+   HTTP method: GET
+   Complete request URL: {{baseUrl}}/api/v1/inventory/items/{id}/stock
+   Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+   Path parameters: id (Long)
+   Response: InventoryItemResponseDTO with current stock
+   Valid HTTP status: 200 OK
+
+10. Get low stock items
+    HTTP method: GET
+    Complete request URL: {{baseUrl}}/api/v1/inventory/items/low-stock
+    Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+    Response: List of items where currentStock <= minimumStockLevel
+    Valid HTTP status: 200 OK
+
+11. Search items by name
+    HTTP method: GET
+    Complete request URL: {{baseUrl}}/api/v1/inventory/items/search?name=Rice
+    Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+    Query parameters: name (String) - partial match
+    Response: List of matching InventoryItemResponseDTO
+    Valid HTTP status: 200 OK
+
+12. Get items by category
+    HTTP method: GET
+    Complete request URL: {{baseUrl}}/api/v1/inventory/items/category/{category}
+    Path parameters: category (InventoryCategory enum)
+    Valid values: PADDY, HEAD_RICE, BROKEN_RICE, RICE_BRAN, RICE_HUSK, GUNNY_BAGS, PACKAGING_MATERIALS, OTHER
+    Response: List of items in that category
+    Valid HTTP status: 200 OK
+
+13. Get transactions by item ID
+    HTTP method: GET
+    Complete request URL: {{baseUrl}}/api/v1/inventory/items/{id}/transactions
+    Required headers: Accept: application/json, Authorization: Bearer {accessToken}
+    Path parameters: id (Long)
+    Response: List of InventoryTransactionResponseDTO
+    Valid HTTP status: 200 OK
+
+=== MILLING-TO-INVENTORY INTEGRATION ===
+
+Module name: MillingInventory
+API purpose: Post milling batch output to inventory (idempotent)
+
+1. Post milling batch output to inventory
+   HTTP method: POST
+   Complete request URL: {{baseUrl}}/api/v1/inventory/milling-batches/{millingBatchId}/post
+   Required headers: Content-Type: application/json, Accept: application/json, Authorization: Bearer {accessToken}
+   Authentication: hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')
+   Path parameters: millingBatchId (Long)
+   Response: MillingBatchInventoryResponseDTO
+   {
+     "millingBatchId": 1,
+     "batchCode": "MILL-2026-0001",
+     "alreadyPosted": false,
+     "itemsPosted": 4,
+     "transactions": [ ... list of 4 InventoryTransactionResponseDTO ... ]
+   }
+   Field explanation:
+   - alreadyPosted: true when batch was posted before; no stock moved again
+   - itemsPosted: count of inventory items updated (typically 4: head rice, broken rice, bran, husk)
+   - transactions: the ledger entries written (idempotent on repeat calls)
+   Valid HTTP status: 200 OK
+   Important: Repeated calls are safe; second call returns alreadyPosted=true and no new stock added
+
+================================================================================
+3. STEP-BY-STEP TESTING SEQUENCE
+================================================================================
+
+The following sequence represents the actual business workflow from farmer registration
+through procurement, milling, and inventory posting.
+
+Prerequisites:
+1. Start the application (default profile, MySQL running)
+2. Obtain an access token by logging in as a farmer/operator
+
+Step 1: Create a farmer
+- Request: POST /api/v1/farmers
+- Body: { "fullName": "Test Farmer", "phoneNumber": "9876543210", ... }
+- Response captures: farmerId (from data.id), farmerCode (from data.farmerCode)
+- Next step: Step 2
+
+Step 2: Verify farmer details
+- Request: GET /api/v1/farmers/{farmerId}
+- Response: FarmerResponseDTO with all fields
+- Verification: Confirm fullName, phoneNumber match what was sent
+- Next step: Step 3
+
+Step 3: Create procurement for that farmer
+- Request: POST /api/v1/procurements
+- Body: { "farmerId": {farmerId}, "procurementDate": "2026-12-15", "paddyVariety": "Sona Masuri", "grossWeight": 500.000, "tareWeight": 25.000, "pricePerKg": 20.50 }
+- Response captures: procurementId (from data.id), procurementCode (from data.procurementCode), netWeight (calculated), totalAmount
+- Next step: Step 4
+
+Step 4: Verify procurement and stock effects
+- Request: GET /api/v1/procurements/{procurementId}
+- Verification: Confirm procurementCode, farmerName, grossWeight, netWeight, totalAmount, paymentStatus=UNPAID
+- Note: Procurement creates no automatic inventory changes; stock is separate
+- Next step: Step 5
+
+Step 5: Create a milling batch using valid available stock
+- Request: POST /api/v1/milling-batches
+- Body: { "farmerId": {farmerId}, "procurementId": {procurementId}, "millingType": "DIRECT_PROCUREMENT", "millingDate": "2026-12-18", "paddyVariety": "Sona Masuri", "inputPaddyWeight": 500.000, "headRiceWeight": 300.000, "brokenRiceWeight": 50.000, "branWeight": 75.000, "huskWeight": 75.000 }
+- Response captures: millingBatchId (from data.id), batchCode (from data.batchCode), totalOutputWeight, processingLossWeight
+- Next step: Step 6
+
+Step 6: Verify raw-material consumption and finished-product generation
+- Request: GET /api/v1/milling-batches/{millingBatchId}
+- Verification: Confirm inputPaddyWeight, headRiceWeight, brokenRiceWeight, branWeight, huskWeight, totalOutputWeight = headRice+brokenRice+bran+husk, processingLossWeight = input - output
+- Next step: Step 7
+
+Step 7: Verify inventory changes
+- Request: POST /api/v1/inventory/milling-batches/{millingBatchId}/post
+- Verification: alreadyPosted=false, itemsPosted=4 (head rice, broken rice, bran, husk), transactions list has 4 entries
+- Check inventory items: GET /api/v1/inventory/items to see updated currentStock values
+- Next step: Step 8
+
+Step 8: Verify packaging and quantity calculations
+- Request: GET /api/v1/inventory/items/category/HEAD_RICE
+- Verification: HEAD_RICE item shows increased currentStock by headRiceWeight (300.000 in example)
+- Also check BROKEN_RICE, RICE_BRAN, RICE_HUSK categories
+- Verify UnitOfMeasurement is KG for weight-based items
+- Next step: Step 9
+
+Step 9: Verify farmer account and related transaction history
+- Request: GET /api/v1/procurements/farmer/{farmerId}/summary
+- Verification: totalProcurementCount increased, totalNetWeight includes this procurement
+- Request: GET /api/v1/milling-batches/farmer/{farmerId}/summary
+- Verification: totalBatchCount increased, totalInputPaddyWeight includes this batch
+- Optional: GET /api/v1/inventory/items/{id}/transactions to see the ledger entries
+- Completion: Full workflow verified
+
+================================================================================
+4. POSTMAN ENVIRONMENT VARIABLES
+================================================================================
+
+Useful variables (set during test execution):
+
+- baseUrl: http://localhost:8080
+  (Set once; use {{baseUrl}} in request URLs)
+
+- accessToken: (set after login)
+  Obtained from: POST /api/v1/auth/login response -> data.accessToken or body token
+  Usage: Authorization: Bearer {{accessToken}}
+
+- farmerId: (set after farmer creation)
+  Set from: POST /api/v1/farmers response -> data.id
+  Script: pm.environment.set("farmerId", pm.response.json().data.id)
+
+- procurementId: (set after procurement creation)
+  Set from: POST /api/v1/procurements response -> data.id
+  Script: pm.environment.set("procurementId", pm.response.json().data.id)
+
+- millingBatchId: (after milling batch creation)
+  Set from: POST /api/v1/milling-batches response -> data.id
+  Script: pm.environment.set("millingBatchId", pm.response.json().data.id)
+
+- inventoryItemId: (after inventory item creation)
+  Set from: POST /api/v1/inventory/items response -> data.id
+  Script: pm.environment.set("inventoryItemId", pm.response.json().data.id)
+
+- farmerCode: (from farmer registration response)
+  pm.environment.set("farmerCode", pm.response.json().data.farmerCode)
+
+- procurementCode: (from procurement creation response)
+  pm.environment.set("procurementCode", pm.response.json().data.procurementCode)
+
+- batchCode: (from milling batch creation response)
+  pm.environment.set("batchCode", pm.response.json().data.batchCode)
+
+Postman test scripts (adapt to actual response structure):
+
+```javascript
+// After farmer creation
+if (pm.response.json().data && pm.response.json().data.id) {
+    pm.environment.set("farmerId", pm.response.json().data.id);
+}
+if (pm.response.json().data && pm.response.json().data.farmerCode) {
+    pm.environment.set("farmerCode", pm.response.json().data.farmerCode);
+}
+
+// After procurement creation
+if (pm.response.json().data && pm.response.json().data.id) {
+    pm.environment.set("procurementId", pm.response.json().data.id);
+}
+if (pm.response.json().data && pm.response.json().data.procurementCode) {
+    pm.environment.set("procurementCode", pm.response.json().data.procurementCode);
+}
+
+// After milling batch creation
+if (pm.response.json().data && pm.response.json().data.id) {
+    pm.environment.set("millingBatchId", pm.response.json().data.id);
+}
+if (pm.response.json().data && pm.response.json().data.batchCode) {
+    pm.environment.set("batchCode", pm.response.json().data.batchCode);
+}
+
+// After login
+const resp = pm.response.json();
+if (resp.data && resp.data.accessToken) {
+    pm.variables.set("accessToken", resp.data.accessToken);
+}
+```
+
+================================================================================
+5. NEGATIVE AND EDGE-CASE TESTING
+================================================================================
+
+1. Missing required fields
+   - Register farmer without fullName → 400 Bad Request
+   - Create procurement without farmerId → 400
+   - Create milling batch without required fields → 400
+   - Create inventory item without itemName → 400
+
+2. Invalid IDs
+   - GET /api/v1/farmers/{invalidId} → 404 Not Found
+   - GET /api/v1/procurements/{invalidId} → 404
+   - POST to any endpoint with non-existent farmerId → 400 or 404
+
+3. Invalid quantities
+   - Procurement with grossWeight = 0 → 400 ("Gross weight must be greater than zero")
+   - Milling with inputPaddyWeight = 0 → 400
+   - Stock operation with quantity = 0 → 400
+   - Inventory adjustment with newQuantity < 0 → 400
+
+4. Insufficient stock
+   - Reduce stock by more than current stock → 400 or 422 with message about insufficient stock
+   - Stock-out quantity exceeding available → transaction rejected
+
+5. Duplicate operations
+   - Post milling batch output twice → second call returns alreadyPosted=true, no additional stock added (idempotent)
+   - Create farmer with duplicate phone number → 409 Conflict or 400 "Duplicate phone number"
+
+6. Invalid milling states
+   - Update milling batch that is already deactivated → appropriate error
+   - Milling batch with negative weights → 400 validation error
+
+7. Invalid farmer references
+   - Procurement with non-existent farmerId → 400 "Farmer id is required" or 404
+   - Milling batch with farmerId not found → 404
+
+8. Unauthorized requests
+   - Access protected endpoint without token → 401 Unauthorized
+   - Access admin-only endpoint as operator → 403 Forbidden
+
+9. Insufficient permissions
+   - Create inventory item as operator → 403 (requires ADMIN or MANAGER)
+   - Some endpoints have role restrictions per controller @PreAuthorize annotations
+
+10. Transaction rollback scenarios
+    - Network interruption during stock movement → server rolls back transaction; no partial state
+    - Verify: after failed stock operation, current stock unchanged; no orphan transactions
+
+================================================================================
+6. VERIFICATION CHECKLIST
+================================================================================
+
+Farmer records:
+- [ ] Farmer can be registered with valid data (201)
+- [ ] Farmer search works (200)
+- [ ] Farmer deactivation works (200)
+- [ ] Duplicate phone number rejected
+- [ ] Inactive farmers excluded from active list
+
+Procurement records:
+- [ ] Procurement can be created (201)
+- [ ] netWeight = grossWeight - tareWeight calculated correctly
+- [ ] totalAmount = grossWeight × pricePerKg calculated correctly
+- [ ] paymentStatus defaults to UNPAID when paidAmount = 0
+- [ ] Farmer procurement summary shows aggregated figures
+- [ ] Procurement deactivation works (200)
+
+Stock quantities:
+- [ ] Inventory item creation with openingStock seeds correct initial stock (201)
+- [ ] currentStock = openingStock on create
+- [ ] Stock-in operation increases currentStock (200)
+- [ ] Stock-out operation decreases currentStock, rejects if insufficient (200/400)
+- [ ] Adjustment operation sets stock to newQuantity (200)
+- [ ] Low-stock detection works (currentStock <= minimumStockLevel)
+- [ ] Stock value = currentStock × unitCost
+
+Milling consumption:
+- [ ] Milling batch creation (201)
+- [ ] totalOutputWeight = headRice + brokenRice + bran + husk
+- [ ] processingLossWeight = inputPaddyWeight - totalOutputWeight
+- [ ] Milling batch posted to inventory (200, idempotent on repeat)
+- [ ] Four inventory transactions written (head rice, broken rice, bran, husk)
+
+Finished-product inventory:
+- [ ] HEAD_RICE category item stock increased by headRiceWeight
+- [ ] BROKEN_RICE category item stock increased by brokenRiceWeight
+- [ ] RICE_BRAN category item stock increased by branWeight
+- [ ] RICE_HUSK category item stock increased by huskWeight
+- [ ] Items have correct UnitOfMeasurement (KG for weight-based)
+
+Quantity and tare-weight calculations:
+- [ ] Procurement net weight displayed correctly
+- [ ] Milling output weights sum to totalOutputWeight
+- [ ] Processing loss calculated and displayed
+- [ ] All decimal precision maintained (3 decimals for weight, 2 for money)
+
+Cross-module references:
+- [ ] Procurement → Farmer name displayed in procurement response
+- [ ] Procurement ID referenced in milling batch
+- [ ] Milling batch outputs posted to correct inventory categories
+- [ ] Farmer summary includes procurement and milling counts
+
+Transaction consistency:
+- [ ] Every stock movement writes an InventoryTransactionResponseDTO
+- [ ] Transactions have referenceType and referenceId linking to source
+- [ ] Transaction date is set to movement timestamp
+- [ ] No orphan transactions; all linked to valid items
+
+================================================================================
+7. DOCUMENTATION QUALITY NOTES
+================================================================================
+
+- All endpoints and JSON structures derived from actual source code
+- No imaginary endpoints or fields created
+- Postman collections and environments preserved (not modified)
+- Guide kept readable as standalone TXT file
+- Clear headings and numbered steps
+- Complete copy-paste-ready JSON bodies from DTOs
+- Realistic but clearly identified sample data (test values)
+- Exact explanation of how to execute each request in Postman
+- Expected responses included for every endpoint
+- Common troubleshooting: 401 = missing token, 403 = wrong role, 404 = not found, 400 = validation
+- Prerequisites and dependency order documented
+- Actual tested responses distinguished from representative examples
+- File location: docs/postman/Session_1_Farmer_Procurement_Milling_Inventory_Testing_Guide.txt
+- Confirm file exists at the above path before use
+
+================================================================================
+IMPORTANT RESTRICTIONS
+================================================================================
+
+- Derive all endpoints and JSON structures from the actual source code
+- Do not create imaginary endpoints or fields
+- Do not modify or delete existing Postman collections or environments
+- Do not generate test requests using guessed IDs
+- Keep this guide synchronized with the final verified API contracts
+- Report the exact file path and confirm the file exists
+- Do not commit or push
+- Do not start React frontend work
+- Prioritize correctness and data integrity over speed
