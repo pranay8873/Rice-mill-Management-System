@@ -23,7 +23,7 @@ public class CustomerMapper {
         customer.setGstNumber(trimToNull(request.getGstNumber()));
         customer.setNotes(trimToNull(request.getNotes()));
         customer.setActive(true);
-        customer.setCreditLimit(java.math.BigDecimal.ZERO);
+        customer.setCreditLimit(request.getCreditLimit() != null ? request.getCreditLimit() : java.math.BigDecimal.ZERO);
         customer.setOutstandingBalance(java.math.BigDecimal.ZERO);
         return customer;
     }
@@ -64,6 +64,7 @@ public class CustomerMapper {
         customer.setPincode(trimToNull(request.getPincode()));
         customer.setGstNumber(trimToNull(request.getGstNumber()));
         customer.setNotes(trimToNull(request.getNotes()));
+        customer.setCreditLimit(request.getCreditLimit() != null ? request.getCreditLimit() : customer.getCreditLimit());
         // outstandingBalance, active, id, customerCode, timestamps remain untouched
     }
 
@@ -79,7 +80,7 @@ public class CustomerMapper {
         customer.setPincode(trimToNull(request.getPincode()));
         customer.setGstNumber(trimToNull(request.getGstNumber()));
         customer.setNotes(trimToNull(request.getNotes()));
-        // id, customerCode, createdAt, updatedAt, active, outstandingBalance remain untouched
+        // id, customerCode, createdAt, updatedAt remain untouched; outstandingBalance and creditLimit may be updated
     }
 
     private String trimToNull(String value) {
