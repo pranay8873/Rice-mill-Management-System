@@ -1,0 +1,35 @@
+# MySQL-specific test profile. Used only by MySQL-gated tests such as
+# ConcurrentBootstrapIntegrationTest (activated with -Dmysql.test=true).
+# This profile deliberately does NOT inherit any H2-specific configuration;
+# it targets the isolated ricemill_test database on the local MySQL server.
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/ricemill_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+app:
+  security:
+    cookie:
+      secure: false
+    jwt:
+      secret: test-secret-key-at-least-256-bits-long-for-hs256-algorithm-padding
+
+logging:
+  level:
+    org.hibernate.SQL: warn
