@@ -75,8 +75,8 @@ public class SalesServiceImpl implements SalesService {
     @Override
     @Transactional
     public SalesOrderResponseDTO createOrder(SalesOrderRequestDTO request) {
-        // 1. Validate customer exists and is active
-        Customer customer = customerRepository.findByIdAndActiveTrue(request.getCustomerId())
+        // 1. Validate customer exists and is active (pessimistic lock for credit-limit safety)
+        Customer customer = customerRepository.findByIdAndActiveTrueForUpdate(request.getCustomerId())
                 .orElseThrow(() -> ResourceNotFoundException.of(CUSTOMER_RESOURCE, "id", request.getCustomerId()));
 
         // 2. Validate inventory items exist, are active, and are MILL_OWNED
@@ -169,7 +169,11 @@ public class SalesServiceImpl implements SalesService {
         order.setOutstandingAmount(order.getTotalAmount());
         order.setPaymentStatus(PaymentStatus.UNPAID);
 
+        // A DRAFT order does not create an actual receivable, so it must not change the
+        // customer's outstanding balance and must not reserve credit. Credit is checked
+        // when the order is confirmed (see confirmOrder()).
         order = orderRepository.saveAndFlush(order);
+
         return salesOrderMapper.toResponse(order);
     }
 
@@ -207,25 +211,29 @@ public class SalesServiceImpl implements SalesService {
                     "Only DRAFT orders may be edited; current status: " + order.getOrderStatus());
         }
 
-        // Update allowed fields
-        if (request.getDeliveryDate() != null) {
-            order.setDeliveryDate(LocalDate.parse(request.getDeliveryDate()));
-        }
-        if (request.getDiscountAmount() != null) {
-            order.setDiscountAmount(request.getDiscountAmount().setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
-        }
-        if (request.getNotes() != null) {
-            order.setNotes(request.getNotes());
-        }
-
-        // Recalculate totals
-        // Sum of all item-level discounts
+        // Sum of all item-level discounts (computed before field updates so the discount
+        // recalculation below can reference it).
         BigDecimal totalItemDiscounts = BigDecimal.ZERO;
         for (SalesOrderItem item : order.getItems()) {
             totalItemDiscounts = totalItemDiscounts.add(item.getDiscountAmount() != null ? item.getDiscountAmount() : ZERO)
                     .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
         }
 
+        // Update allowed fields
+        if (request.getDeliveryDate() != null) {
+            order.setDeliveryDate(LocalDate.parse(request.getDeliveryDate()));
+        }
+        if (request.getDiscountAmount() != null) {
+            // Recalculate total discount = item-level discounts + new order-level discount.
+            // Only apply when explicitly provided to avoid double-counting item discounts.
+            order.setDiscountAmount(totalItemDiscounts.add(request.getDiscountAmount())
+                    .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
+        }
+        if (request.getNotes() != null) {
+            order.setNotes(request.getNotes());
+        }
+
+        // Recalculate totals
         BigDecimal subtotal = ZERO;
         BigDecimal totalTax = ZERO;
         for (SalesOrderItem item : order.getItems()) {
@@ -236,9 +244,8 @@ public class SalesServiceImpl implements SalesService {
         }
 
         order.setSubtotal(subtotal.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
-        // Item discounts + order discount = total discount
-        order.setDiscountAmount(totalItemDiscounts.add(order.getDiscountAmount() != null ? order.getDiscountAmount() : ZERO)
-                .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
+        // Discount amount was already updated above if request.getDiscountAmount() was provided.
+        // If not provided, the existing value (item discounts + previous order discount) is retained.
         order.setTaxAmount(totalTax);
         BigDecimal calculatedTotal2 = order.getSubtotal().subtract(order.getDiscountAmount()).add(order.getTaxAmount())
                 .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
@@ -279,6 +286,24 @@ public class SalesServiceImpl implements SalesService {
         if (!order.getOrderStatus().equals(SalesOrderStatus.DRAFT)) {
             throw new IllegalArgumentException(
                     "Only DRAFT orders can be confirmed; current status: " + order.getOrderStatus());
+        }
+
+        // Lock the customer for credit-limit safety and balance update.
+        Long customerId = order.getCustomer().getId();
+        Customer customer = customerRepository.findByIdAndActiveTrueForUpdate(customerId)
+                .orElseThrow(() -> ResourceNotFoundException.of(CUSTOMER_RESOURCE, "id", customerId));
+
+        BigDecimal unpaidAmount = order.getOutstandingAmount() == null ? ZERO : order.getOutstandingAmount();
+
+        // Credit-limit check at confirmation (drafts do not reserve credit).
+        BigDecimal creditLimit = customer.getCreditLimit();
+        if (creditLimit != null && creditLimit.compareTo(ZERO) > 0 && unpaidAmount.compareTo(ZERO) > 0) {
+            BigDecimal currentOutstanding = customer.getOutstandingBalance() == null ? ZERO : customer.getOutstandingBalance();
+            if (currentOutstanding.add(unpaidAmount).compareTo(creditLimit) > 0) {
+                throw new IllegalArgumentException(
+                        "Order total (%s) would exceed customer credit limit (%s); current outstanding: %s"
+                                .formatted(unpaidAmount, creditLimit, currentOutstanding));
+            }
         }
 
         // Validate all items and stock with pessimistic locking and ownership verification
@@ -326,8 +351,20 @@ public class SalesServiceImpl implements SalesService {
         // Set stockDeducted to true and confirm order
         order.setStockDeducted(true);
         order.setOrderStatus(SalesOrderStatus.CONFIRMED);
-        order.setPaymentStatus(PaymentStatus.UNPAID);
-        order.setOutstandingAmount(order.getTotalAmount());
+        // Preserve any prepayment recorded against the draft instead of overwriting it with UNPAID.
+        if (order.getPaidAmount() == null || order.getPaidAmount().compareTo(ZERO) <= 0) {
+            order.setPaymentStatus(PaymentStatus.UNPAID);
+        } else if (order.getPaidAmount().compareTo(order.getTotalAmount()) >= 0) {
+            order.setPaymentStatus(PaymentStatus.PAID);
+        } else {
+            order.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
+        }
+        order.setOutstandingAmount(unpaidAmount);
+
+        // Increase customer outstanding balance by the unpaid amount (receivable created on confirm).
+        BigDecimal currentBalance = customer.getOutstandingBalance() == null ? ZERO : customer.getOutstandingBalance();
+        customer.setOutstandingBalance(currentBalance.add(unpaidAmount).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
+        customerRepository.saveAndFlush(customer);
 
         order = orderRepository.saveAndFlush(order);
         return salesOrderMapper.toResponse(order);
@@ -385,6 +422,9 @@ public class SalesServiceImpl implements SalesService {
             throw new IllegalArgumentException("Completed orders cannot be cancelled");
         }
 
+        // Capture whether this order had created a receivable BEFORE mutating status.
+        boolean wasConfirmed = !order.getOrderStatus().equals(SalesOrderStatus.DRAFT);
+
         // If stock was deducted, restore it exactly once
         if (Boolean.TRUE.equals(order.getStockDeducted())) {
             for (SalesOrderItem item : order.getItems()) {
@@ -407,7 +447,7 @@ public class SalesServiceImpl implements SalesService {
                 transaction.setUnitCost(lockedItem.getUnitCost());
                 transaction.setTotalCost(item.getQuantity().multiply(lockedItem.getUnitCost()).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
                 transaction.setTransactionDate(LocalDateTime.now());
-                transaction.setReferenceType(ReferenceType.SALE);
+                transaction.setReferenceType(ReferenceType.ADJUSTMENT);
                 transaction.setReferenceId(order.getId());
                 transaction.setNotes("Stock restored on cancellation of sales order " + order.getOrderNumber());
                 inventoryTransactionRepository.save(transaction);
@@ -420,6 +460,20 @@ public class SalesServiceImpl implements SalesService {
 
         // Set order to CANCELLED
         order.setOrderStatus(SalesOrderStatus.CANCELLED);
+
+        // Only a confirmed (non-draft) order created a receivable; reverse only its
+        // remaining outstanding amount. Cancelling an unconfirmed draft must not touch
+        // the customer balance.
+        BigDecimal cancelledOutstanding = order.getOutstandingAmount() == null ? ZERO : order.getOutstandingAmount();
+        if (wasConfirmed && cancelledOutstanding.compareTo(ZERO) > 0) {
+            Customer cust = customerRepository.findByIdAndActiveTrueForUpdate(order.getCustomer().getId()).orElse(null);
+            if (cust != null) {
+                BigDecimal custBalance = cust.getOutstandingBalance() == null ? ZERO : cust.getOutstandingBalance();
+                BigDecimal newBalance = custBalance.subtract(cancelledOutstanding).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+                cust.setOutstandingBalance(newBalance);
+                customerRepository.saveAndFlush(cust);
+            }
+        }
 
         // Do not deduct stock again; just mark as cancelled
         order = orderRepository.saveAndFlush(order);
@@ -478,6 +532,20 @@ public class SalesServiceImpl implements SalesService {
         }
 
         order = orderRepository.saveAndFlush(order);
+
+        // Reduce customer outstanding balance by the payment amount, but only when the order
+        // has already created a receivable (confirmed/processing/completed). A draft payment
+        // is a prepayment and must not touch the customer balance.
+        if (!order.getOrderStatus().equals(SalesOrderStatus.DRAFT)) {
+            Customer cust = customerRepository.findByIdAndActiveTrueForUpdate(order.getCustomer().getId()).orElse(null);
+            if (cust != null) {
+                BigDecimal custBalance = cust.getOutstandingBalance() == null ? ZERO : cust.getOutstandingBalance();
+                BigDecimal newBalance = custBalance.subtract(paymentAmount).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+                cust.setOutstandingBalance(newBalance);
+                customerRepository.saveAndFlush(cust);
+            }
+        }
+
         return salesPayment;
     }
 
