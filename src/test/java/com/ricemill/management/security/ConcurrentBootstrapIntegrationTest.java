@@ -51,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
+@ActiveProfiles("mysql-test")
 @TestPropertySource(properties = "app.security.admin-setup-key=test-setup-key-12345")
 @EnabledIf("#{systemProperties['mysql.test'] == 'true'}")
 class ConcurrentBootstrapIntegrationTest {

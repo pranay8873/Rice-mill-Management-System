@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
+@ActiveProfiles("mysql-test")
 @EnabledIf("#{systemProperties['mysql.test'] == 'true'}")
 public class ConcurrentRefreshIntegrationTest {
 
