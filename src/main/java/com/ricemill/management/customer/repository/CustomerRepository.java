@@ -33,6 +33,14 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     Optional<Customer> findByIdAndActiveTrue(Long id);
 
+    /**
+     * Loads an active customer under a pessimistic write lock so concurrent sales orders
+     * cannot both read the same outstanding balance and exceed the credit limit.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Customer c where c.id = :id and c.active = true")
+    Optional<Customer> findByIdAndActiveTrueForUpdate(@Param("id") Long id);
+
     List<Customer> findByActiveTrue();
 
     List<Customer> findByCustomerType(CustomerType customerType);
