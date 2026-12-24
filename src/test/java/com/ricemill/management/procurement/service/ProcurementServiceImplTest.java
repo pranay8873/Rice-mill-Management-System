@@ -53,8 +53,43 @@ class ProcurementServiceImplTest {
     @BeforeEach
     void setUp() {
         ModelMapper modelMapper = new ModelMapperConfig().modelMapper();
+        com.ricemill.management.accounting.repository.AccountRepository accountRepo = org.mockito.Mockito.mock(com.ricemill.management.accounting.repository.AccountRepository.class);
+        org.mockito.Mockito.lenient().when(accountRepo.findByAccountCode(org.mockito.ArgumentMatchers.anyString())).thenAnswer(inv -> {
+            String code = inv.getArgument(0);
+            com.ricemill.management.accounting.entity.Account a = new com.ricemill.management.accounting.entity.Account();
+            a.setAccountCode(code);
+            a.setAccountName(code);
+            a.setAccountType(com.ricemill.management.accounting.enums.AccountType.ASSET);
+            a.setCurrentBalance(java.math.BigDecimal.ZERO);
+            a.setOpeningBalance(java.math.BigDecimal.ZERO);
+            a.setIsActive(true);
+            return java.util.Optional.of(a);
+        });
+        com.ricemill.management.accounting.service.JournalEntryService journalEntryService = org.mockito.Mockito.mock(com.ricemill.management.accounting.service.JournalEntryService.class);
+        org.mockito.Mockito.lenient().when(journalEntryService.createEntry(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(inv -> {
+                    com.ricemill.management.accounting.entity.JournalEntry entry = new com.ricemill.management.accounting.entity.JournalEntry();
+                    entry.setId(1L);
+                    entry.setJournalNumber(inv.getArgument(0));
+                    entry.setStatus(com.ricemill.management.accounting.entity.JournalEntry.Status.DRAFT);
+                    return entry;
+                });
+        org.mockito.Mockito.lenient().when(journalEntryService.postEntry(org.mockito.ArgumentMatchers.anyLong()))
+                .thenAnswer(inv -> {
+                    com.ricemill.management.accounting.entity.JournalEntry entry = new com.ricemill.management.accounting.entity.JournalEntry();
+                    entry.setId(inv.getArgument(0));
+                    entry.setStatus(com.ricemill.management.accounting.entity.JournalEntry.Status.POSTED);
+                    return entry;
+                });
         procurementService = new ProcurementServiceImpl(
-                procurementRepository, farmerRepository, new ProcurementMapper(modelMapper));
+                procurementRepository, farmerRepository, new ProcurementMapper(modelMapper),
+                accountRepo,
+                org.mockito.Mockito.mock(com.ricemill.management.accounting.repository.JournalEntryRepository.class),
+                journalEntryService);
 
         farmer = new Farmer();
         farmer.setId(1L);

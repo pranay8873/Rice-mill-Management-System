@@ -11,6 +11,14 @@ import com.ricemill.management.procurement.enums.PaymentStatus;
 import com.ricemill.management.procurement.mapper.ProcurementMapper;
 import com.ricemill.management.procurement.repository.ProcurementRepository;
 import com.ricemill.management.procurement.service.ProcurementService;
+import com.ricemill.management.accounting.entity.Account;
+import com.ricemill.management.accounting.entity.JournalEntry;
+import com.ricemill.management.accounting.entity.JournalEntryLine;
+import com.ricemill.management.accounting.enums.AccountType;
+import com.ricemill.management.accounting.enums.TransactionType;
+import com.ricemill.management.accounting.repository.AccountRepository;
+import com.ricemill.management.accounting.repository.JournalEntryRepository;
+import com.ricemill.management.accounting.service.JournalEntryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +49,9 @@ public class ProcurementServiceImpl implements ProcurementService {
     private final ProcurementRepository procurementRepository;
     private final FarmerRepository farmerRepository;
     private final ProcurementMapper procurementMapper;
+    private final AccountRepository accountRepository;
+    private final JournalEntryRepository journalEntryRepository;
+    private final JournalEntryService journalEntryService;
 
     @Override
     @Transactional
@@ -52,7 +63,48 @@ public class ProcurementServiceImpl implements ProcurementService {
         applyCalculations(procurement);
         procurement.setProcurementCode(generateProcurementCode(request.getProcurementDate().getYear()));
 
-        return procurementMapper.toResponse(procurementRepository.save(procurement));
+        procurement = procurementRepository.save(procurement);
+
+        // Create accounting journal entry for the procurement
+        Account inventoryAccount = findAccountByCode("INV-001");
+        Account apAccount = findAccountByCode("AP-001");
+        Account cashAccount = findAccountByCode("CASH-001");
+
+        String journalNumber = "JE-PROC-" + procurement.getProcurementCode();
+        JournalEntry entry = journalEntryService.createEntry(journalNumber,
+                "Procurement: " + procurement.getProcurementCode(), TransactionType.ADJUSTMENT, procurement.getId());
+
+        // Debit Inventory for total amount
+        JournalEntryLine debitLine = new JournalEntryLine();
+        debitLine.setDebitAmount(procurement.getTotalAmount());
+        debitLine.setCreditAmount(java.math.BigDecimal.ZERO);
+        debitLine.setAccount(inventoryAccount);
+        entry.addLine(debitLine);
+
+        // Credit AP for balance amount (if any)
+        java.math.BigDecimal balance = procurement.getBalanceAmount();
+        if (balance.compareTo(java.math.BigDecimal.ZERO) > 0) {
+            JournalEntryLine apLine = new JournalEntryLine();
+            apLine.setDebitAmount(java.math.BigDecimal.ZERO);
+            apLine.setCreditAmount(balance);
+            apLine.setAccount(apAccount);
+            entry.addLine(apLine);
+        }
+
+        // Credit Cash for paid amount (if any)
+        java.math.BigDecimal paid = procurement.getPaidAmount();
+        if (paid.compareTo(java.math.BigDecimal.ZERO) > 0) {
+            JournalEntryLine cashLine = new JournalEntryLine();
+            cashLine.setDebitAmount(java.math.BigDecimal.ZERO);
+            cashLine.setCreditAmount(paid);
+            cashLine.setAccount(cashAccount);
+            entry.addLine(cashLine);
+        }
+
+        journalEntryRepository.save(entry);
+        journalEntryService.postEntry(entry.getId());
+
+        return procurementMapper.toResponse(procurement);
     }
 
     @Override
@@ -79,8 +131,54 @@ public class ProcurementServiceImpl implements ProcurementService {
         // Recalculation keeps the derived columns in step with the new weights, rate and payment.
         applyCalculations(procurement);
 
-        // Flush so @PreUpdate refreshes updatedAt before it is mapped into the response.
-        return procurementMapper.toResponse(procurementRepository.saveAndFlush(procurement));
+        procurement = procurementRepository.saveAndFlush(procurement);
+
+        // For posted procurements, create a reversal+replacement workflow
+        // First, reverse any existing posted entries for this procurement
+        Account inventoryAccount = findAccountByCode("INV-001");
+        Account apAccount = findAccountByCode("AP-001");
+        Account cashAccount = findAccountByCode("CASH-001");
+
+        List<JournalEntry> existingEntries = journalEntryRepository.findByReferenceTypeAndReferenceId(TransactionType.ADJUSTMENT, procurement.getId());
+        for (JournalEntry je : existingEntries) {
+            if (je.getStatus() == JournalEntry.Status.POSTED && !Boolean.TRUE.equals(je.getReversed())) {
+                journalEntryService.reverseEntry(je.getId());
+            }
+        }
+
+        // Create new journal entry for the updated procurement
+        String journalNumber = "JE-PROC-" + procurement.getProcurementCode() + "-U";
+        JournalEntry entry = journalEntryService.createEntry(journalNumber,
+                "Procurement update: " + procurement.getProcurementCode(), TransactionType.ADJUSTMENT, procurement.getId());
+
+        JournalEntryLine debitLine = new JournalEntryLine();
+        debitLine.setDebitAmount(procurement.getTotalAmount());
+        debitLine.setCreditAmount(java.math.BigDecimal.ZERO);
+        debitLine.setAccount(inventoryAccount);
+        entry.addLine(debitLine);
+
+        java.math.BigDecimal balance = procurement.getBalanceAmount();
+        if (balance.compareTo(java.math.BigDecimal.ZERO) > 0) {
+            JournalEntryLine apLine = new JournalEntryLine();
+            apLine.setDebitAmount(java.math.BigDecimal.ZERO);
+            apLine.setCreditAmount(balance);
+            apLine.setAccount(apAccount);
+            entry.addLine(apLine);
+        }
+
+        java.math.BigDecimal paid = procurement.getPaidAmount();
+        if (paid.compareTo(java.math.BigDecimal.ZERO) > 0) {
+            JournalEntryLine cashLine = new JournalEntryLine();
+            cashLine.setDebitAmount(java.math.BigDecimal.ZERO);
+            cashLine.setCreditAmount(paid);
+            cashLine.setAccount(cashAccount);
+            entry.addLine(cashLine);
+        }
+
+        journalEntryRepository.save(entry);
+        journalEntryService.postEntry(entry.getId());
+
+        return procurementMapper.toResponse(procurement);
     }
 
     @Override
@@ -88,6 +186,18 @@ public class ProcurementServiceImpl implements ProcurementService {
     public ProcurementResponseDTO deactivateProcurement(Long id) {
         Procurement procurement = findProcurementById(id);
         procurement.setActive(false);
+
+        // Reverse accounting entries for deactivated procurement
+        Account inventoryAccount = findAccountByCode("INV-001");
+        Account apAccount = findAccountByCode("AP-001");
+
+        List<JournalEntry> existingEntries = journalEntryRepository.findByReferenceTypeAndReferenceId(
+                TransactionType.ADJUSTMENT, procurement.getId());
+        for (JournalEntry je : existingEntries) {
+            if (je.getStatus() == JournalEntry.Status.POSTED && !Boolean.TRUE.equals(je.getReversed())) {
+                journalEntryService.reverseEntry(je.getId());
+            }
+        }
 
         return procurementMapper.toResponse(procurementRepository.saveAndFlush(procurement));
     }
@@ -261,5 +371,10 @@ public class ProcurementServiceImpl implements ProcurementService {
 
     private BigDecimal defaultZero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private Account findAccountByCode(String accountCode) {
+        return accountRepository.findByAccountCode(accountCode)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found: " + accountCode));
     }
 }
