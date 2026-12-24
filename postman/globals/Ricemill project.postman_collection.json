@@ -1,0 +1,1168 @@
+{
+  "info": {
+    "_postman_id": "d5ef6f83-bea8-41d8-9c89-6f0b7e73a3f1",
+    "name": "Ricemill project",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "55358377",
+    "_collection_link": "https://go.postman.co/collection/55358377-d5ef6f83-bea8-41d8-9c89-6f0b7e73a3f1?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Farmers",
+      "item": [
+        {
+          "name": "Retriving farmer details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/farmers/2",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "farmers",
+                "2"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Farmer Regestration",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fullName\": \"Pranay Kumar\",\r\n  \"phoneNumber\": \"8919836703\",\r\n  \"alternatePhoneNumber\": \"8919836703\",\r\n  \"village\": \"Miryalaguda\",\r\n  \"mandal\": \"Miryalaguda\",\r\n  \"district\": \"Nalgonda\",\r\n  \"state\": \"Telangana\",\r\n  \"pinCode\": \"508207\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/farmers",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "farmers"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Farmer Update",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fullName\": \"Pranay Kumar\",\r\n  \"phoneNumber\": \"8919836702\",\r\n  \"alternatePhoneNumber\": \"9123456789\",\r\n  \"village\": \"Miryalaguda2\",\r\n  \"mandal\": \"Miryalaguda2\",\r\n  \"district\": \"Nalgonda\",\r\n  \"state\": \"Telangana\",\r\n  \"pinCode\": \"508207\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/farmers/1",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "farmers",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Deactivate Farmer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get customer By Name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/farmers/search?name=P",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "farmers",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "P"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Active Customers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "New Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Procurements",
+      "item": [
+        {
+          "name": "Paddy Purchase",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"BPT 5204\",\r\n  \"grossWeight\": 7500.00,\r\n  \"tareWeight\": 75.00,\r\n  \"pricePerKg\": 24.00,\r\n  \"paidAmount\": 50000.00,\r\n  \"vehicleNumber\": \"TS09AB1234\",\r\n  \"notes\": \"Direct paddy purchase\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/procurements",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "procurements"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get All procurments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/procurements",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "procurements"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Procurment By Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/procurements/1",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "procurements",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Procurement",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"BPT 5204\",\r\n  \"grossWeight\": 8000.00,\r\n  \"tareWeight\": 80.00,\r\n  \"pricePerKg\": 25.00,\r\n  \"paidAmount\": 100000.00,\r\n  \"vehicleNumber\": \"TS09AB1234\",\r\n  \"notes\": \"Updated purchase details\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/procurements/1",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "procurements",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get proc by date range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search By Farmer Name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Procurement Summaray",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Gross Test",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Negitive price test",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"BPT 5204\",\r\n  \"grossWeight\": 100.00,\r\n  \"tareWeight\": 175.00,\r\n  \"pricePerKg\": -24.00,\r\n  \"paidAmount\": 50000.00,\r\n  \"vehicleNumber\": \"TS09AB1234\",\r\n  \"notes\": \"Direct paddy purchase\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/procurements",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "procurements"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Milling",
+      "item": [
+        {
+          "name": "negitive testing",
+          "item": [
+            {
+              "name": "output greater than input",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": ""
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Creating Mill Batch",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementId\": 1,\r\n  \"millingType\": \"DIRECT_PROCUREMENT\",\r\n  \"millingDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"BPT\",\r\n  \"inputPaddyWeight\": 5000.000,\r\n  \"headRiceWeight\": 3200.000,\r\n  \"brokenRiceWeight\": 700.000,\r\n  \"branWeight\": 450.000,\r\n  \"huskWeight\": 500.000,\r\n  \"millingChargePerKg\": 0.00,\r\n  \"paidAmount\": 0.00,\r\n  \"notes\": \"Direct procurement milling\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/milling-batches",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "milling-batches"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get all batches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Batch By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/milling-batches/2",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "2"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Milling Batch",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementId\": null,\r\n  \"millingType\": \"CUSTOM_MILLING\",\r\n  \"millingDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"Sona Masoori\",\r\n  \"inputPaddyWeight\": 1000.000,\r\n  \"headRiceWeight\": 660.000,\r\n  \"brokenRiceWeight\": 130.000,\r\n  \"branWeight\": 90.000,\r\n  \"huskWeight\": 100.000,\r\n  \"millingChargePerKg\": 3.00,\r\n  \"paidAmount\": 2000.00,\r\n  \"notes\": \"Updated custom milling batch\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/milling-batches/2",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "2"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Batch By Farmer ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/milling-batches/farmer/1",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "farmer",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Batch By Procurement Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/milling-batches/procurement/1",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "procurement",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Batches By Date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/milling-batches/date-range?startDate=2026-12-01&endDate=2026-12-31",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "date-range"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-12-31"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Batch By Farmer Name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/milling-batches/search?farmerName=pra",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "farmerName",
+                  "value": "pra"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Farmer Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/milling-batches/farmer/1/summary",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "farmer",
+                "1",
+                "summary"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "New Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "New Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Inoventry",
+      "item": [
+        {
+          "name": "creation of inoventry items",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"itemCode\": \"RICE001\",\r\n  \"itemName\": \"Head Rice\",\r\n  \"category\": \"HEAD_RICE\",\r\n  \"unitOfMeasurement\": \"KG\",\r\n  \"openingStock\": 500.000,\r\n  \"minimumStockLevel\": 100.000,\r\n  \"maximumStockLevel\": 2000.000,\r\n  \"unitCost\": 45.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/inventory/items",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "inventory",
+                "items"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Broken Rice inoventry",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"itemCode\": \"RICE002\",\r\n  \"itemName\": \"Broken Rice\",\r\n  \"category\": \"BROKEN_RICE\",\r\n  \"unitOfMeasurement\": \"KG\",\r\n  \"openingStock\": 200.000,\r\n  \"minimumStockLevel\": 50.000,\r\n  \"maximumStockLevel\": 1000.000,\r\n  \"unitCost\": 25.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/inventory/items",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "inventory",
+                "items"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Bran Rice",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"itemCode\": \"RICE003\",\r\n  \"itemName\": \"Rice Bran\",\r\n  \"category\": \"RICE_BRAN\",\r\n  \"unitOfMeasurement\": \"KG\",\r\n  \"openingStock\": 100.000,\r\n  \"minimumStockLevel\": 20.000,\r\n  \"maximumStockLevel\": 500.000,\r\n  \"unitCost\": 15.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/inventory/items",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "inventory",
+                "items"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Husk",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"itemCode\": \"RICE004\",\r\n  \"itemName\": \"Rice Husk\",\r\n  \"category\": \"RICE_HUSK\",\r\n  \"unitOfMeasurement\": \"KG\",\r\n  \"openingStock\": 50.000,\r\n  \"minimumStockLevel\": 10.000,\r\n  \"maximumStockLevel\": 500.000,\r\n  \"unitCost\": 5.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/inventory/items",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "inventory",
+                "items"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get all inventory items",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/inventory/items",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "inventory",
+                "items"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get By Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/inventory/items/1",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "inventory",
+                "items",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get current Stock",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "low stock",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/inventory/items/low-stock",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "inventory",
+                "items",
+                "low-stock"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "search By Name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/inventory/items/search?name=Rice",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "inventory",
+                "items",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "Rice"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "search By Category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/inventory/items/category/HEAD_RICE",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "inventory",
+                "items",
+                "category",
+                "HEAD_RICE"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "item Transactions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Customer",
+      "item": [
+        {
+          "name": "Create Customer",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"customerName\": \"Rajesh Traders\",\r\n  \"customerType\": \"WHOLESALE\",\r\n  \"phoneNumber\": \"9876543210\",\r\n  \"alternatePhoneNumber\": \"9123456789\",\r\n  \"email\": \"rajesh@traders.com\",\r\n  \"address\": \"123 Market Road\",\r\n  \"city\": \"Hyderabad\",\r\n  \"state\": \"Telangana\",\r\n  \"pincode\": \"500001\",\r\n  \"gstNumber\": \"36AABCT1234R1Z5\",\r\n  \"creditLimit\": 50000.00,\r\n  \"notes\": \"Regular wholesale customer\"\r\n}\r\n",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/customers",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "customers"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get all customers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get customer by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get By Code",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/v1/customers/code/CUST000001",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                "code",
+                "CUST000001"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "sales",
+      "item": [
+        {
+          "name": "Create Sales Order",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"customerId\": 1,\r\n  \"orderDate\": \"2026-12-18\",\r\n  \"deliveryDate\": \"2026-12-20\",\r\n  \"discountAmount\": 100,\r\n  \"notes\": \"Test sales order\",\r\n  \"items\": [\r\n    {\r\n      \"inventoryItemId\": 1,\r\n      \"quantity\": 10,\r\n      \"unitPrice\": 60,\r\n      \"discountAmount\": 20,\r\n      \"taxAmount\": 30\r\n    }\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/v1/sales/orders",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "sales",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get all orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get By Number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "order summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "customer orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "By status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Payment status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "item": [
+        {
+          "name": "New Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "New Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "New Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "New Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "New Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "test",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "New Request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

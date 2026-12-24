@@ -89,28 +89,22 @@ class AccountingReversalIntegrationTest {
         assertEquals(new BigDecimal("200"), income.getCurrentBalance());
 
         // 5. Reverse
+        // Reversal posts within the same transaction, so it becomes POSTED
         JournalEntry reversal = journalEntryService.reverseEntry(posted.getId());
-        assertEquals(JournalEntry.Status.DRAFT, reversal.getStatus());
+        assertEquals(JournalEntry.Status.POSTED, reversal.getStatus());
         JournalEntry revCheck = journalEntryRepository.findById(reversal.getId()).orElseThrow();
         assertEquals(2, revCheck.getLines().size());
 
-        // 6. Balances unchanged while reversal is DRAFT
+        // 6. Balances restored after reversal is posted
         cash = accountRepository.findById(cash.getId()).orElseThrow();
         income = accountRepository.findById(income.getId()).orElseThrow();
-        assertEquals(new BigDecimal("1200"), cash.getCurrentBalance());
-        assertEquals(new BigDecimal("200"), income.getCurrentBalance());
-
-        // 7. Post reversal
-        JournalEntry postedReversal = journalEntryService.postEntry(reversal.getId());
-        assertEquals(JournalEntry.Status.POSTED, postedReversal.getStatus());
-
-        // 8. Balances restored
-        cash = accountRepository.findById(cash.getId()).orElseThrow();
-        income = accountRepository.findById(income.getId()).orElseThrow();
+        // Balances should be restored because reversal posts atomically
         assertEquals(cashBefore, cash.getCurrentBalance());
         assertEquals(incomeBefore, income.getCurrentBalance());
 
-        // 9. Second reversal rejected
+        // 7. Second reversal rejected (original already reversed)
         assertThrows(IllegalArgumentException.class, () -> journalEntryService.reverseEntry(posted.getId()));
+        // Reversal of already-posted-reversal also rejected
+        assertThrows(IllegalArgumentException.class, () -> journalEntryService.reverseEntry(reversal.getId()));
     }
 }

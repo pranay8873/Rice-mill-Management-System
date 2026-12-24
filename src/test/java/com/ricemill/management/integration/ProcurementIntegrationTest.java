@@ -39,6 +39,27 @@ class ProcurementIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private com.ricemill.management.accounting.repository.AccountRepository accountRepository;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setupAccounts() {
+        createAccount("CASH-001", "Cash", com.ricemill.management.accounting.enums.AccountType.ASSET);
+        createAccount("INV-001", "Paddy Inventory", com.ricemill.management.accounting.enums.AccountType.ASSET);
+        createAccount("AP-001", "Accounts Payable", com.ricemill.management.accounting.enums.AccountType.LIABILITY);
+    }
+
+    private void createAccount(String code, String name, com.ricemill.management.accounting.enums.AccountType type) {
+        com.ricemill.management.accounting.entity.Account account = new com.ricemill.management.accounting.entity.Account();
+        account.setAccountCode(code);
+        account.setAccountName(name);
+        account.setAccountType(type);
+        account.setCurrentBalance(java.math.BigDecimal.ZERO);
+        account.setOpeningBalance(java.math.BigDecimal.ZERO);
+        account.setIsActive(true);
+        accountRepository.save(account);
+    }
+
     @Test
     void createRetrieveAndVerifyCalculatedAmounts() throws Exception {
         long farmerId = createFarmer("Ravi Kumar", "9876543210");
