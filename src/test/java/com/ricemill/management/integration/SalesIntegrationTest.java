@@ -40,6 +40,29 @@ class SalesIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private com.ricemill.management.accounting.repository.AccountRepository accountRepository;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setupAccounts() {
+        // Create required accounting accounts for integration tests
+        createAccount("CASH-001", "Cash", com.ricemill.management.accounting.enums.AccountType.ASSET);
+        createAccount("AR-001", "Accounts Receivable", com.ricemill.management.accounting.enums.AccountType.ASSET);
+        createAccount("REV-001", "Sales Revenue", com.ricemill.management.accounting.enums.AccountType.INCOME);
+        createAccount("ADV-001", "Customer Advances", com.ricemill.management.accounting.enums.AccountType.LIABILITY);
+    }
+
+    private void createAccount(String code, String name, com.ricemill.management.accounting.enums.AccountType type) {
+        com.ricemill.management.accounting.entity.Account account = new com.ricemill.management.accounting.entity.Account();
+        account.setAccountCode(code);
+        account.setAccountName(name);
+        account.setAccountType(type);
+        account.setCurrentBalance(java.math.BigDecimal.ZERO);
+        account.setOpeningBalance(java.math.BigDecimal.ZERO);
+        account.setIsActive(true);
+        accountRepository.save(account);
+    }
+
     // --- helpers ---
 
     private long createCustomer(String name, String phone, BigDecimal creditLimit) throws Exception {

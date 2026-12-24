@@ -15,6 +15,13 @@ import com.ricemill.management.inventory.enums.TransactionType;
 import com.ricemill.management.inventory.repository.InventoryItemRepository;
 import com.ricemill.management.inventory.repository.InventoryTransactionRepository;
 import com.ricemill.management.milling.enums.OwnershipType;
+import com.ricemill.management.accounting.entity.Account;
+import com.ricemill.management.accounting.entity.JournalEntry;
+import com.ricemill.management.accounting.entity.JournalEntryLine;
+import com.ricemill.management.accounting.enums.AccountType;
+
+import com.ricemill.management.accounting.repository.AccountRepository;
+import com.ricemill.management.accounting.service.JournalEntryService;
 import com.ricemill.management.sales.entity.SalesOrder;
 import com.ricemill.management.sales.entity.SalesOrderItem;
 import com.ricemill.management.sales.entity.SalesPayment;
@@ -60,6 +67,9 @@ public class SalesServiceImpl implements SalesService {
     private final SalesOrderRepository orderRepository;
     private final SalesOrderItemRepository orderItemRepository;
     private final SalesPaymentRepository salesPaymentRepository;
+    private final AccountRepository accountRepository;
+    private final JournalEntryService journalEntryService;
+    private final com.ricemill.management.accounting.repository.JournalEntryRepository journalEntryRepository;
     private final CustomerRepository customerRepository;
     private final InventoryItemRepository inventoryItemRepository;
     private final InventoryTransactionRepository inventoryTransactionRepository;
@@ -366,6 +376,47 @@ public class SalesServiceImpl implements SalesService {
         customer.setOutstandingBalance(currentBalance.add(unpaidAmount).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
         customerRepository.saveAndFlush(customer);
 
+        // Create accounting journal entry for the sale (required)
+        Account arAccount = findAccountByCode("AR-001");
+        Account revenueAccount = findAccountByCode("REV-001");
+        Account cashAccount = findAccountByCode("CASH-001");
+
+        String journalNumber = "JE-SO-" + order.getOrderNumber();
+        JournalEntry entry = journalEntryService.createEntry(journalNumber,
+                "Sale: " + order.getOrderNumber(), com.ricemill.management.accounting.enums.TransactionType.ADJUSTMENT, order.getId());
+
+        BigDecimal totalAmount = order.getTotalAmount();
+        BigDecimal paidAmount = order.getPaidAmount() != null ? order.getPaidAmount() : ZERO;
+        BigDecimal outstanding = order.getOutstandingAmount() != null ? order.getOutstandingAmount() : ZERO;
+
+        // Debit AR for outstanding amount
+        if (outstanding.compareTo(ZERO) > 0) {
+            JournalEntryLine arLine = new JournalEntryLine();
+            arLine.setDebitAmount(outstanding);
+            arLine.setCreditAmount(BigDecimal.ZERO);
+            arLine.setAccount(arAccount);
+            entry.addLine(arLine);
+        }
+
+        // Debit Cash for paid amount (prepayment)
+        if (paidAmount.compareTo(ZERO) > 0) {
+            JournalEntryLine cashLine = new JournalEntryLine();
+            cashLine.setDebitAmount(paidAmount);
+            cashLine.setCreditAmount(BigDecimal.ZERO);
+            cashLine.setAccount(cashAccount);
+            entry.addLine(cashLine);
+        }
+
+        // Credit Sales Revenue for total amount
+        JournalEntryLine revenueLine = new JournalEntryLine();
+        revenueLine.setDebitAmount(BigDecimal.ZERO);
+        revenueLine.setCreditAmount(totalAmount);
+        revenueLine.setAccount(revenueAccount);
+        entry.addLine(revenueLine);
+
+        journalEntryRepository.save(entry);
+        journalEntryService.postEntry(entry.getId());
+
         order = orderRepository.saveAndFlush(order);
         return salesOrderMapper.toResponse(order);
     }
@@ -475,6 +526,18 @@ public class SalesServiceImpl implements SalesService {
             }
         }
 
+        // Create accounting reversal for cancelled confirmed order
+        // The reversal is handled by the journalEntryService.reverseEntry() which posts atomically
+        if (wasConfirmed) {
+            List<JournalEntry> entries = journalEntryRepository.findByReferenceTypeAndReferenceId(
+                com.ricemill.management.accounting.enums.TransactionType.ADJUSTMENT, order.getId());
+            for (JournalEntry je : entries) {
+                if (je.getStatus() == JournalEntry.Status.POSTED && !Boolean.TRUE.equals(je.getReversed())) {
+                    journalEntryService.reverseEntry(je.getId());
+                }
+            }
+        }
+
         // Do not deduct stock again; just mark as cancelled
         order = orderRepository.saveAndFlush(order);
         return salesOrderMapper.toResponse(order);
@@ -533,9 +596,9 @@ public class SalesServiceImpl implements SalesService {
 
         order = orderRepository.saveAndFlush(order);
 
-        // Reduce customer outstanding balance by the payment amount, but only when the order
-        // has already created a receivable (confirmed/processing/completed). A draft payment
-        // is a prepayment and must not touch the customer balance.
+        // Reduce customer outstanding balance by the payment amount
+        // (only when the order has already created a receivable - confirmed/processing/completed)
+        // A draft payment is a prepayment and must not touch the customer balance.
         if (!order.getOrderStatus().equals(SalesOrderStatus.DRAFT)) {
             Customer cust = customerRepository.findByIdAndActiveTrueForUpdate(order.getCustomer().getId()).orElse(null);
             if (cust != null) {
@@ -545,6 +608,39 @@ public class SalesServiceImpl implements SalesService {
                 customerRepository.saveAndFlush(cust);
             }
         }
+
+        // Create accounting journal entry for the payment (required)
+        Account cashAccount = findAccountByCode("CASH-001");
+        Account arAccount = findAccountByCode("AR-001");
+        Account advancesAccount = findAccountByCode("ADV-001");
+
+        String journalNumber = "JE-PAY-" + order.getOrderNumber() + "-" + System.currentTimeMillis();
+        JournalEntry entry = journalEntryService.createEntry(journalNumber,
+                "Payment for: " + order.getOrderNumber(), com.ricemill.management.accounting.enums.TransactionType.ADJUSTMENT, order.getId());
+
+        JournalEntryLine debitLine = new JournalEntryLine();
+        debitLine.setDebitAmount(paymentAmount);
+        debitLine.setCreditAmount(BigDecimal.ZERO);
+        debitLine.setAccount(cashAccount);
+        entry.addLine(debitLine);
+
+        if (!order.getOrderStatus().equals(SalesOrderStatus.DRAFT)) {
+            JournalEntryLine creditLine = new JournalEntryLine();
+            creditLine.setDebitAmount(BigDecimal.ZERO);
+            creditLine.setCreditAmount(paymentAmount);
+            creditLine.setAccount(arAccount);
+            entry.addLine(creditLine);
+        } else {
+            // Draft order payment is a customer advance (liability)
+            JournalEntryLine creditLine = new JournalEntryLine();
+            creditLine.setDebitAmount(BigDecimal.ZERO);
+            creditLine.setCreditAmount(paymentAmount);
+            creditLine.setAccount(advancesAccount);
+            entry.addLine(creditLine);
+        }
+
+        journalEntryRepository.save(entry);
+        journalEntryService.postEntry(entry.getId());
 
         return salesPayment;
     }
@@ -610,6 +706,11 @@ public class SalesServiceImpl implements SalesService {
                 order.getCustomer() != null ? order.getCustomer().getCustomerName() : null,
                 order.getCustomer() != null ? order.getCustomer().getCustomerType() : null
         );
+    }
+
+    private Account findAccountByCode(String accountCode) {
+        return accountRepository.findByAccountCode(accountCode)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found: " + accountCode));
     }
 
     /**
