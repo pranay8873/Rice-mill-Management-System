@@ -50,6 +50,9 @@ public class JournalEntry {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "reversed", nullable = false)
+    private Boolean reversed = false;
+
     @OneToMany(mappedBy = "journalEntry", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<JournalEntryLine> lines = new ArrayList<>();
 
@@ -74,7 +77,7 @@ public class JournalEntry {
     }
 
     public boolean isBalanced() {
-        if (lines.isEmpty()) return true;
+        if (lines.isEmpty()) return false;
         BigDecimal totalDebit = BigDecimal.ZERO;
         BigDecimal totalCredit = BigDecimal.ZERO;
         for (JournalEntryLine line : lines) {

@@ -16,6 +16,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     Optional<Account> findByIdAndIsActiveTrue(Long id);
 
+    Optional<Account> findByAccountCode(String accountCode);
+
     List<Account> findByAccountCodeContainingOrAccountNameContaining(String code, String name);
 
     List<Account> findByIsActiveTrueOrderByAccountCodeAsc();
