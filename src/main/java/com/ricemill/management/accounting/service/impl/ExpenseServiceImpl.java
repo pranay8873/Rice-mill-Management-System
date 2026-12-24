@@ -29,12 +29,15 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final ExpenseRepository expenseRepository;
     private final AccountRepository accountRepository;
     private final JournalEntryRepository journalEntryRepository;
+    private final com.ricemill.management.accounting.service.JournalEntryService journalEntryService;
 
     public ExpenseServiceImpl(ExpenseRepository expenseRepository, AccountRepository accountRepository,
-                             JournalEntryRepository journalEntryRepository) {
+                             JournalEntryRepository journalEntryRepository,
+                             com.ricemill.management.accounting.service.JournalEntryService journalEntryService) {
         this.expenseRepository = expenseRepository;
         this.accountRepository = accountRepository;
         this.journalEntryRepository = journalEntryRepository;
+        this.journalEntryService = journalEntryService;
     }
 
     @Override
@@ -133,6 +136,11 @@ public class ExpenseServiceImpl implements ExpenseService {
         entry.addLine(creditLine);
 
         entry = journalEntryRepository.save(entry);
+        // Post the journal entry to update account balances
+        if (entry.getLines() != null && !entry.getLines().isEmpty() && entry.isBalanced()) {
+            journalEntryService.postEntry(entry.getId());
+        }
+        expense.setPosted(true);
         expenseRepository.save(expense);
     }
 

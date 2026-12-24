@@ -5,6 +5,7 @@ import com.ricemill.management.accounting.enums.*;
 import com.ricemill.management.accounting.repository.*;
 import com.ricemill.management.common.exception.ResourceNotFoundException;
 import com.ricemill.management.accounting.service.FinancialTransactionService;
+import com.ricemill.management.accounting.service.JournalEntryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
     private final FinancialTransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
     private final JournalEntryRepository journalEntryRepository;
+    private final JournalEntryService journalEntryService;
 
     @Override
     @Transactional
@@ -37,16 +39,14 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
             throw new IllegalArgumentException("Amount must be greater than zero");
         }
 
-        // Create journal entry first (double-entry)
-        String journalNumber = "JE-" + generateTransactionNumber();
-        JournalEntry entry = new JournalEntry();
-        entry.setJournalNumber(journalNumber);
-        entry.setDescription(description != null ? description.trim() : "Income entry");
-        entry.setReferenceType(referenceType);
-        entry.setReferenceId(referenceId);
-        entry.setStatus(JournalEntry.Status.DRAFT);
+        // Duplicate prevention: check if a journal entry already exists for this reference
+        if (referenceType != null && referenceId != null) {
+            List<JournalEntry> existing = journalEntryRepository.findByReferenceTypeAndReferenceId(referenceType, referenceId);
+            if (!existing.isEmpty()) {
+                throw new IllegalArgumentException("A journal entry already exists for this reference");
+            }
+        }
 
-        // For income: debit the given cash/bank account, credit an Income/Revenue account
         BigDecimal amountWithScale = amount.setScale(AMOUNT_SCALE, ROUNDING_MODE);
 
         // Find an Income account for the credit side
@@ -54,22 +54,29 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("No Income account configured. Please create an income account first."));
 
+        // Create journal entry with lines
+        String journalNumber = "JE-" + generateTransactionNumber();
+        JournalEntry entry = journalEntryService.createEntry(journalNumber, description != null ? description.trim() : "Income entry",
+                referenceType, referenceId);
+
         JournalEntryLine debitLine = new JournalEntryLine();
         debitLine.setDebitAmount(amountWithScale);
         debitLine.setCreditAmount(BigDecimal.ZERO);
         debitLine.setAccount(account);
+        entry.addLine(debitLine);
 
         JournalEntryLine creditLine = new JournalEntryLine();
         creditLine.setDebitAmount(BigDecimal.ZERO);
         creditLine.setCreditAmount(amountWithScale);
         creditLine.setAccount(incomeAccount);
-
-        entry.addLine(debitLine);
         entry.addLine(creditLine);
 
-        entry = journalEntryRepository.save(entry);
+        journalEntryRepository.save(entry);
 
-        // Save the financial transaction
+        // Post the journal entry (atomically updates account balances)
+        journalEntryService.postEntry(entry.getId());
+
+        // Save the financial transaction after posting
         FinancialTransaction transaction = new FinancialTransaction();
         transaction.setTransactionNumber(generateTransactionNumber());
         transaction.setTransactionDate(LocalDateTime.now());
@@ -82,9 +89,6 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         transaction.setReferenceType(referenceType);
         transaction.setReferenceId(referenceId);
         transaction = transactionRepository.save(transaction);
-
-        // Do NOT modify account.currentBalance here - journal entries drive balances
-        // Balance updates will be handled separately or through a different mechanism
 
         return transaction;
     }
@@ -100,16 +104,14 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
             throw new IllegalArgumentException("Amount must be greater than zero");
         }
 
-        // Create journal entry first (double-entry)
-        String journalNumber = "JE-" + generateTransactionNumber();
-        JournalEntry entry = new JournalEntry();
-        entry.setJournalNumber(journalNumber);
-        entry.setDescription(description != null ? description.trim() : "Expense entry");
-        entry.setReferenceType(referenceType);
-        entry.setReferenceId(referenceId);
-        entry.setStatus(JournalEntry.Status.DRAFT);
+        // Duplicate prevention
+        if (referenceType != null && referenceId != null) {
+            List<JournalEntry> existing = journalEntryRepository.findByReferenceTypeAndReferenceId(referenceType, referenceId);
+            if (!existing.isEmpty()) {
+                throw new IllegalArgumentException("A journal entry already exists for this reference");
+            }
+        }
 
-        // For expense: debit an Expense account, credit the given cash/bank account
         BigDecimal amountWithScale = amount.setScale(AMOUNT_SCALE, ROUNDING_MODE);
 
         // Find an Expense account for the debit side
@@ -117,22 +119,29 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("No Expense account configured. Please create an expense account first."));
 
+        // Create journal entry with lines
+        String journalNumber = "JE-" + generateTransactionNumber();
+        JournalEntry entry = journalEntryService.createEntry(journalNumber, description != null ? description.trim() : "Expense entry",
+                referenceType, referenceId);
+
         JournalEntryLine debitLine = new JournalEntryLine();
         debitLine.setDebitAmount(amountWithScale);
         debitLine.setCreditAmount(BigDecimal.ZERO);
         debitLine.setAccount(expenseAccount);
+        entry.addLine(debitLine);
 
         JournalEntryLine creditLine = new JournalEntryLine();
         creditLine.setDebitAmount(BigDecimal.ZERO);
         creditLine.setCreditAmount(amountWithScale);
         creditLine.setAccount(account);
-
-        entry.addLine(debitLine);
         entry.addLine(creditLine);
 
-        entry = journalEntryRepository.save(entry);
+        journalEntryRepository.save(entry);
 
-        // Save the financial transaction
+        // Post the journal entry (atomically updates account balances)
+        journalEntryService.postEntry(entry.getId());
+
+        // Save the financial transaction after posting
         FinancialTransaction transaction = new FinancialTransaction();
         transaction.setTransactionNumber(generateTransactionNumber());
         transaction.setTransactionDate(LocalDateTime.now());
@@ -145,9 +154,6 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         transaction.setReferenceType(referenceType);
         transaction.setReferenceId(referenceId);
         transaction = transactionRepository.save(transaction);
-
-        // Do NOT modify account.currentBalance here - journal entries drive balances
-        // Balance updates will be handled separately or through a different mechanism
 
         return transaction;
     }
@@ -165,34 +171,31 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
             throw new IllegalArgumentException("Amount must be greater than zero");
         }
 
-        // Create journal entry first (double-entry for transfer)
-        String journalNumber = "JE-" + generateTransactionNumber();
-        JournalEntry entry = new JournalEntry();
-        entry.setJournalNumber(journalNumber);
-        entry.setDescription(description != null ? description.trim() : "Transfer entry");
-        entry.setReferenceType(TransactionType.TRANSFER);
-        entry.setReferenceId(fromAccountId);
-        entry.setStatus(JournalEntry.Status.DRAFT);
-
-        // For transfer: debit toAccount (destination), credit fromAccount (source)
         BigDecimal amountWithScale = amount.setScale(AMOUNT_SCALE, ROUNDING_MODE);
+
+        // Create journal entry with lines
+        String journalNumber = "JE-" + generateTransactionNumber();
+        JournalEntry entry = journalEntryService.createEntry(journalNumber, description != null ? description.trim() : "Transfer entry",
+                TransactionType.TRANSFER, fromAccountId);
 
         JournalEntryLine debitLine = new JournalEntryLine();
         debitLine.setDebitAmount(amountWithScale);
         debitLine.setCreditAmount(BigDecimal.ZERO);
         debitLine.setAccount(toAccount);
+        entry.addLine(debitLine);
 
         JournalEntryLine creditLine = new JournalEntryLine();
         creditLine.setDebitAmount(BigDecimal.ZERO);
         creditLine.setCreditAmount(amountWithScale);
         creditLine.setAccount(fromAccount);
-
-        entry.addLine(debitLine);
         entry.addLine(creditLine);
 
-        entry = journalEntryRepository.save(entry);
+        journalEntryRepository.save(entry);
 
-        // Save the financial transaction
+        // Post the journal entry (atomically updates account balances)
+        journalEntryService.postEntry(entry.getId());
+
+        // Save the financial transaction after posting
         FinancialTransaction transaction = new FinancialTransaction();
         transaction.setTransactionNumber(generateTransactionNumber());
         transaction.setTransactionDate(LocalDateTime.now());
@@ -206,9 +209,6 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         transaction.setReferenceId(fromAccountId);
         transaction = transactionRepository.save(transaction);
 
-        // Do NOT modify account.currentBalance here - journal entries drive balances
-        // Balance updates will be handled separately or through a different mechanism
-
         return transaction;
     }
 
@@ -217,7 +217,6 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
     public FinancialTransaction getTransactionById(Long id) {
         FinancialTransaction transaction = transactionRepository.findById(id)
                 .orElseThrow(() -> ResourceNotFoundException.of("FinancialTransaction", "id", id));
-        // Force initialization of account proxy while session is open
         if (transaction.getAccount() != null) {
             final String code = transaction.getAccount().getAccountCode();
         }
@@ -230,7 +229,6 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         List<FinancialTransaction> transactions = transactionRepository.findAllByOrderByTransactionDateDesc();
         for (FinancialTransaction transaction : transactions) {
             if (transaction.getAccount() != null) {
-                // Force initialization of account proxy while session is open
                 final String code = transaction.getAccount().getAccountCode();
             }
         }
@@ -248,7 +246,6 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
         }
         for (FinancialTransaction transaction : transactions) {
             if (transaction.getAccount() != null) {
-                // Force initialization of account proxy while session is open
                 final String code = transaction.getAccount().getAccountCode();
             }
         }
@@ -304,7 +301,6 @@ public class FinancialTransactionServiceImpl implements FinancialTransactionServ
     }
 
     private String generateTransactionNumber() {
-        // Simple sequence generation - in production would use database sequence
         return "TXN-" + System.currentTimeMillis();
     }
 }

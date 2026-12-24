@@ -35,41 +35,36 @@ public class AccountingReportServiceImpl implements AccountingReportService {
 
     @Override
     public ProfitLossDTO getProfitLossStatement(LocalDateTime startDate, LocalDateTime endDate) {
-        // Get income from FinancialTransaction INCOME type
+        // Use posted journal entries as source of truth
         BigDecimal totalIncome = BigDecimal.ZERO;
-        // Get expenses from Expense entity
         BigDecimal totalExpenses = BigDecimal.ZERO;
 
+        List<JournalEntry> entries;
         if (startDate != null && endDate != null) {
-            // Income transactions in date range
-            List<FinancialTransaction> incomeTransactions = transactionRepository
-                    .findByTransactionDateBetweenOrderByTransactionDateDesc(startDate, endDate);
-            for (FinancialTransaction tx : incomeTransactions) {
-                if (tx.getTransactionType() == TransactionType.INCOME) {
-                    totalIncome = totalIncome.add(tx.getAmount());
-                }
-            }
-            // Expenses in date range
-            List<Expense> expenseTransactions = expenseRepository
-                    .findByExpenseDateBetweenOrderByExpenseDateDesc(startDate, endDate);
-            for (Expense exp : expenseTransactions) {
-                totalExpenses = totalExpenses.add(exp.getAmount());
-            }
+            LocalDateTime startDt = startDate.toLocalDate().atStartOfDay();
+            LocalDateTime endDt = endDate.toLocalDate().atTime(23, 59, 59);
+            entries = journalEntryRepository.findByStatusAndTransactionDateBetween(JournalEntry.Status.POSTED, startDt, endDt);
         } else {
-            // All income transactions
-            List<FinancialTransaction> allIncome = transactionRepository.findByTransactionType(TransactionType.INCOME);
-            for (FinancialTransaction tx : allIncome) {
-                totalIncome = totalIncome.add(tx.getAmount());
-            }
-            // All expenses
-            List<Expense> allExpenses = expenseRepository.findAllByOrderByExpenseDateDesc();
-            for (Expense exp : allExpenses) {
-                totalExpenses = totalExpenses.add(exp.getAmount());
+            entries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED);
+        }
+
+        for (JournalEntry entry : entries) {
+            for (JournalEntryLine line : entry.getLines()) {
+                Account account = line.getAccount();
+                if (account == null) continue;
+                BigDecimal debit = line.getDebitAmount() != null ? line.getDebitAmount() : BigDecimal.ZERO;
+                BigDecimal credit = line.getCreditAmount() != null ? line.getCreditAmount() : BigDecimal.ZERO;
+
+                if (account.getAccountType() == AccountType.INCOME) {
+                    totalIncome = totalIncome.add(credit).subtract(debit);
+                } else if (account.getAccountType() == AccountType.EXPENSE) {
+                    totalExpenses = totalExpenses.add(debit).subtract(credit);
+                }
             }
         }
 
         BigDecimal netProfit = totalIncome.subtract(totalExpenses);
-        BigDecimal grossProfit = totalIncome; // Simplified
+        BigDecimal grossProfit = totalIncome;
         BigDecimal operatingIncome = totalIncome;
         BigDecimal operatingExpenses = totalExpenses;
 
@@ -85,48 +80,61 @@ public class AccountingReportServiceImpl implements AccountingReportService {
 
     @Override
     public BigDecimal getIncomeSummary(LocalDateTime startDate, LocalDateTime endDate) {
+        BigDecimal totalIncome = BigDecimal.ZERO;
+
+        List<JournalEntry> entries;
         if (startDate != null && endDate != null) {
-            List<FinancialTransaction> incomeTransactions = transactionRepository
-                    .findByTransactionDateBetweenOrderByTransactionDateDesc(startDate, endDate);
-            BigDecimal total = BigDecimal.ZERO;
-            for (FinancialTransaction tx : incomeTransactions) {
-                if (tx.getTransactionType() == TransactionType.INCOME) {
-                    total = total.add(tx.getAmount());
-                }
-            }
-            return total.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+            LocalDateTime startDt = startDate.toLocalDate().atStartOfDay();
+            LocalDateTime endDt = endDate.toLocalDate().atTime(23, 59, 59);
+            entries = journalEntryRepository.findByStatusAndTransactionDateBetween(JournalEntry.Status.POSTED, startDt, endDt);
+        } else {
+            entries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED);
         }
 
-        List<FinancialTransaction> allIncome = transactionRepository.findByTransactionType(TransactionType.INCOME);
-        BigDecimal total = BigDecimal.ZERO;
-        for (FinancialTransaction tx : allIncome) {
-            total = total.add(tx.getAmount());
+        for (JournalEntry entry : entries) {
+            for (JournalEntryLine line : entry.getLines()) {
+                Account account = line.getAccount();
+                if (account != null && account.getAccountType() == AccountType.INCOME) {
+                    BigDecimal credit = line.getCreditAmount() != null ? line.getCreditAmount() : BigDecimal.ZERO;
+                    BigDecimal debit = line.getDebitAmount() != null ? line.getDebitAmount() : BigDecimal.ZERO;
+                    totalIncome = totalIncome.add(credit).subtract(debit);
+                }
+            }
         }
-        return total.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+
+        return totalIncome.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
     }
 
     @Override
     public BigDecimal getExpenseSummary(LocalDateTime startDate, LocalDateTime endDate) {
+        BigDecimal totalExpenses = BigDecimal.ZERO;
+
+        List<JournalEntry> entries;
         if (startDate != null && endDate != null) {
-            List<Expense> expenses = expenseRepository.findByExpenseDateBetweenOrderByExpenseDateDesc(startDate, endDate);
-            BigDecimal total = BigDecimal.ZERO;
-            for (Expense exp : expenses) {
-                total = total.add(exp.getAmount());
-            }
-            return total.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+            LocalDateTime startDt = startDate.toLocalDate().atStartOfDay();
+            LocalDateTime endDt = endDate.toLocalDate().atTime(23, 59, 59);
+            entries = journalEntryRepository.findByStatusAndTransactionDateBetween(JournalEntry.Status.POSTED, startDt, endDt);
+        } else {
+            entries = journalEntryRepository.findByStatusOrderByTransactionDateDesc(JournalEntry.Status.POSTED);
         }
 
-        List<Expense> allExpenses = expenseRepository.findAllByOrderByExpenseDateDesc();
-        BigDecimal total = BigDecimal.ZERO;
-        for (Expense exp : allExpenses) {
-            total = total.add(exp.getAmount());
+        for (JournalEntry entry : entries) {
+            for (JournalEntryLine line : entry.getLines()) {
+                Account account = line.getAccount();
+                if (account != null && account.getAccountType() == AccountType.EXPENSE) {
+                    BigDecimal debit = line.getDebitAmount() != null ? line.getDebitAmount() : BigDecimal.ZERO;
+                    BigDecimal credit = line.getCreditAmount() != null ? line.getCreditAmount() : BigDecimal.ZERO;
+                    totalExpenses = totalExpenses.add(debit).subtract(credit);
+                }
+            }
         }
-        return total.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+
+        return totalExpenses.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
     }
 
     @Override
     public BigDecimal getCashFlowSummary(LocalDateTime startDate, LocalDateTime endDate) {
-        // Cash flow = income - expenses
+        // Cash flow = income - expenses (based on posted journal entries)
         BigDecimal income = getIncomeSummary(startDate, endDate);
         BigDecimal expenses = getExpenseSummary(startDate, endDate);
         return income.subtract(expenses).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
@@ -134,18 +142,14 @@ public class AccountingReportServiceImpl implements AccountingReportService {
 
     @Override
     public List<Object[]> getTrialBalance(LocalDateTime startDate, LocalDateTime endDate) {
-        // Trial Balance: list of account balances calculated from journal entry lines
-        // For each active account, sum debits and credits from posted entries
+        // Trial Balance: list of account balances calculated from posted journal entry lines
         List<Account> accounts = accountRepository.findByIsActiveTrueOrderByAccountCodeAsc();
         List<Object[]> trialBalance = accounts.stream()
                 .map(account -> {
-                    // Calculate balance from journal lines
                     BigDecimal totalDebit = BigDecimal.ZERO;
                     BigDecimal totalCredit = BigDecimal.ZERO;
 
-                    // Opening balance treatment: opening balance is always included as a base.
-                    // Asset/Expense accounts carry a debit normal balance; Liability/Equity/Income
-                    // accounts carry a credit normal balance.
+                    // Opening balance treatment
                     BigDecimal opening = account.getOpeningBalance() != null ? account.getOpeningBalance() : BigDecimal.ZERO;
                     boolean isDebitNormal = account.getAccountType() == AccountType.ASSET
                             || account.getAccountType() == AccountType.EXPENSE;
@@ -179,7 +183,6 @@ public class AccountingReportServiceImpl implements AccountingReportService {
                         }
                     }
 
-                    // Net balance = totalDebit - totalCredit
                     BigDecimal balance = totalDebit.subtract(totalCredit).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
                     return new Object[]{
                             account.getAccountCode(),
@@ -203,7 +206,6 @@ public class AccountingReportServiceImpl implements AccountingReportService {
                 .map(account -> {
                     BigDecimal totalDebit = BigDecimal.ZERO;
                     BigDecimal totalCredit = BigDecimal.ZERO;
-                    // Opening balance treatment (see getTrialBalance)
                     BigDecimal opening = account.getOpeningBalance() != null ? account.getOpeningBalance() : BigDecimal.ZERO;
                     boolean isDebitNormal = account.getAccountType() == AccountType.ASSET
                             || account.getAccountType() == AccountType.EXPENSE;
@@ -238,6 +240,7 @@ public class AccountingReportServiceImpl implements AccountingReportService {
 
     @Override
     public List<Object[]> getAccountBalanceReport() {
+        // Account balance report should reconcile with journal entries
         List<Account> accounts = accountRepository.findByIsActiveTrueOrderByAccountCodeAsc();
         return accounts.stream()
                 .map(account -> new Object[]{
@@ -273,6 +276,7 @@ public class AccountingReportServiceImpl implements AccountingReportService {
     @Override
     public BigDecimal getAccountsReceivable() {
         // Accounts Receivable = sum of all active customer outstanding balances
+        // This should reconcile with the AR control account
         List<com.ricemill.management.customer.entity.Customer> customers = customerRepository.findByActiveTrue();
         BigDecimal totalReceivable = BigDecimal.ZERO;
         for (com.ricemill.management.customer.entity.Customer customer : customers) {
@@ -286,6 +290,7 @@ public class AccountingReportServiceImpl implements AccountingReportService {
     @Override
     public BigDecimal getAccountsPayable() {
         // Accounts Payable = sum of all procurement balance amounts
+        // This should reconcile with the AP control account
         List<com.ricemill.management.procurement.entity.Procurement> procurements = procurementRepository.findByActiveTrue();
         BigDecimal totalPayable = BigDecimal.ZERO;
         for (com.ricemill.management.procurement.entity.Procurement procurement : procurements) {
