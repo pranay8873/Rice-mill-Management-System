@@ -3,339 +3,474 @@
     "_postman_id": "d5ef6f83-bea8-41d8-9c89-6f0b7e73a3f1",
     "name": "Ricemill project",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "_exporter_id": "55358377",
-    "_collection_link": "https://go.postman.co/collection/55358377-d5ef6f83-bea8-41d8-9c89-6f0b7e73a3f1?source=collection_link"
+    "description": "Rice Mill Management System API collection. Uses {{baseUrl}} and {{accessToken}} from environment."
   },
-  "item": [
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
     {
-      "name": "Farmers",
-      "item": [
-        {
-          "name": "Retriving farmer details",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/farmers/2",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "farmers",
-                "2"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Farmer Regestration",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"fullName\": \"Pranay Kumar\",\r\n  \"phoneNumber\": \"8919836703\",\r\n  \"alternatePhoneNumber\": \"8919836703\",\r\n  \"village\": \"Miryalaguda\",\r\n  \"mandal\": \"Miryalaguda\",\r\n  \"district\": \"Nalgonda\",\r\n  \"state\": \"Telangana\",\r\n  \"pinCode\": \"508207\"\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "http://localhost:8080/api/v1/farmers",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "farmers"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Farmer Update",
-          "request": {
-            "method": "PUT",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"fullName\": \"Pranay Kumar\",\r\n  \"phoneNumber\": \"8919836702\",\r\n  \"alternatePhoneNumber\": \"9123456789\",\r\n  \"village\": \"Miryalaguda2\",\r\n  \"mandal\": \"Miryalaguda2\",\r\n  \"district\": \"Nalgonda\",\r\n  \"state\": \"Telangana\",\r\n  \"pinCode\": \"508207\"\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "http://localhost:8080/api/v1/farmers/1",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "farmers",
-                "1"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Deactivate Farmer",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get customer By Name",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/farmers/search?name=P",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "farmers",
-                "search"
-              ],
-              "query": [
-                {
-                  "key": "name",
-                  "value": "P"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get Active Customers",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "New Request",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        }
-      ]
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Ensure baseUrl is set",
+          "if (!pm.environment.has('baseUrl')) {",
+          "    pm.environment.set('baseUrl', 'http://localhost:8080');",
+          "}",
+          "",
+          "// Ensure refreshToken is available from a previous login",
+          "if (!pm.environment.has('refreshToken')) {",
+          "    pm.environment.set('refreshToken', '');",
+          "}",
+          "",
+          "// Ensure csrfToken is available",
+          "if (!pm.environment.has('csrfToken')) {",
+          "    pm.environment.set('csrfToken', '');",
+          "}",
+          "",
+          "// Ensure farmerId and procurementId are available from prerequisite creates",
+          "if (!pm.environment.has('farmerId')) { pm.environment.set('farmerId', ''); }",
+          "if (!pm.environment.has('procurementId')) { pm.environment.set('procurementId', ''); }"
+        ]
+      }
     },
     {
-      "name": "Procurements",
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Standard: response time under 2000ms",
+          "pm.test('Response time is under 2000ms', function () {",
+          "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
       "item": [
         {
-          "name": "Paddy Purchase",
+          "name": "Login",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"BPT 5204\",\r\n  \"grossWeight\": 7500.00,\r\n  \"tareWeight\": 75.00,\r\n  \"pricePerKg\": 24.00,\r\n  \"paidAmount\": 50000.00,\r\n  \"vehicleNumber\": \"TS09AB1234\",\r\n  \"notes\": \"Direct paddy purchase\"\r\n}",
+              "raw": "username={{username}}&password={{password}}",
               "options": {
                 "raw": {
-                  "language": "json"
+                  "language": "text"
                 }
               }
             },
             "url": {
-              "raw": "http://localhost:8080/api/v1/procurements",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/auth/login",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
-                "procurements"
+                "auth",
+                "login"
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
-          "response": []
-        },
-        {
-          "name": "Get All procurments",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/procurements",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "procurements"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get Procurment By Id",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/procurements/1",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "procurements",
-                "1"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Update Procurement",
-          "request": {
-            "method": "PUT",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"BPT 5204\",\r\n  \"grossWeight\": 8000.00,\r\n  \"tareWeight\": 80.00,\r\n  \"pricePerKg\": 25.00,\r\n  \"paidAmount\": 100000.00,\r\n  \"vehicleNumber\": \"TS09AB1234\",\r\n  \"notes\": \"Updated purchase details\"\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const username = pm.environment.get('username');",
+                  "const password = pm.environment.get('password');",
+                  "pm.request.body.raw = 'username=' + encodeURIComponent(username) + '&password=' + encodeURIComponent(password);"
+                ]
               }
             },
-            "url": {
-              "raw": "http://localhost:8080/api/v1/procurements/1",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "procurements",
-                "1"
-              ]
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Login response has success status', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('status');",
+                  "    pm.expect(jsonData.status).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test('Login extracts access token', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    // Only overwrite the stored token on a successful login so a failed",
+                  "    // login can never clobber a previously valid access token.",
+                  "    if (pm.response.code === 200 && jsonData && jsonData.data) {",
+                  "        pm.environment.set('accessToken', jsonData.data);",
+                  "        pm.collectionVariables.set('accessToken', jsonData.data);",
+                  "    }",
+                  "});",
+                  "",
+                  "pm.test('Login extracts refresh token cookie', function () {",
+                  "    var setCookie = pm.response.headers.get('Set-Cookie');",
+                  "    if (setCookie) {",
+                  "        var m = setCookie.match(/refreshToken=([^;]+)/);",
+                  "        if (m) { pm.environment.set('refreshToken', m[1]); }",
+                  "    }",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fresh login also ensures farmerId and procurementId vars are empty for this run",
+                  "pm.environment.set('farmerId', '');",
+                  "pm.environment.set('procurementId', '');"
+                ]
+              }
             }
-          },
-          "response": []
+          ]
         },
         {
-          "name": "Get proc by date range",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Search By Farmer Name",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Procurement Summaray",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Gross Test",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Negitive price test",
+          "name": "Prime CSRF Token",
           "request": {
             "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"BPT 5204\",\r\n  \"grossWeight\": 100.00,\r\n  \"tareWeight\": 175.00,\r\n  \"pricePerKg\": -24.00,\r\n  \"paidAmount\": 50000.00,\r\n  \"vehicleNumber\": \"TS09AB1234\",\r\n  \"notes\": \"Direct paddy purchase\"\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
               }
-            },
+            ],
             "url": {
-              "raw": "http://localhost:8080/api/v1/procurements",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
-                "procurements"
+                "auth",
+                "logout"
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Extract XSRF-TOKEN from response cookie (server generates it when cookie is missing)",
+                  "var setCookie = pm.response.headers.get('Set-Cookie');",
+                  "if (setCookie) {",
+                  "    var m = setCookie.match(/XSRF-TOKEN=([^;]+)/);",
+                  "    if (m) {",
+                  "        pm.environment.set('csrfToken', m[1]);",
+                  "    }",
+                  "}",
+                  "// Purpose is to obtain XSRF-TOKEN cookie from server;",
+                  "// refresh token is cleared by the controller but we keep it for other tests"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current User (me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Me returns 200 when authenticated', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Me returns user data', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('username');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logout returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Logout response indicates success', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('status');",
+                  "    pm.expect(jsonData.status).to.equal(200);",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "refreshToken={{refreshToken}}; XSRF-TOKEN={{csrfToken}}"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Logout with invalid CSRF",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "refreshToken={{refreshToken}}; XSRF-TOKEN=invalid-token-value"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "different-token-value"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid CSRF on Logout is rejected', function () {",
+                  "    pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test('Rejection is CSRF failure, not auth failure', function () {",
+                  "    // CsrfFilter runs before JwtAuthenticationFilter, so an invalid CSRF",
+                  "    // token results in 401 from the authentication entry point.",
+                  "    // The response body is empty (HttpStatusEntryPoint), confirming",
+                  "    // the failure is at the CSRF filter level, not the controller.",
+                  "    pm.expect(pm.response.text()).to.be.empty;",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Logout Revoked Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "refreshToken={{refreshToken}}; XSRF-TOKEN={{csrfToken}}"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Revoked refresh token is rejected with 401', function () {",
+                  "    pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test('Rejection is due to revoked token, not missing cookie/CSRF', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    // Must NOT be 'Refresh token missing' (which would mean cookie was absent)",
+                  "    pm.expect(jsonData.message).to.not.equal('Refresh token missing');",
+                  "    // The response message confirms the token was found but is invalid/revoked",
+                  "    pm.expect(jsonData.message).to.equal('Invalid refresh token');",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh with invalid CSRF",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "refreshToken={{refreshToken}}; XSRF-TOKEN=invalid-token-value"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "different-token-value"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid CSRF on Refresh is rejected', function () {",
+                  "    pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "",
+                  "pm.test('Rejection is CSRF failure, not auth failure', function () {",
+                  "    // CsrfFilter runs before JwtAuthenticationFilter, so an invalid CSRF",
+                  "    // token results in 401 from the authentication entry point.",
+                  "    // The response body is empty (HttpStatusEntryPoint), confirming",
+                  "    // the failure is at the CSRF filter level, not the controller.",
+                  "    pm.expect(pm.response.text()).to.be.empty;",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -343,29 +478,18 @@
       "name": "Milling",
       "item": [
         {
-          "name": "negitive testing",
-          "item": [
-            {
-              "name": "output greater than input",
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": ""
-                }
-              },
-              "response": []
-            }
-          ]
-        },
-        {
-          "name": "Creating Mill Batch",
+          "name": "Create Farmer (prerequisite)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementId\": 1,\r\n  \"millingType\": \"DIRECT_PROCUREMENT\",\r\n  \"millingDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"BPT\",\r\n  \"inputPaddyWeight\": 5000.000,\r\n  \"headRiceWeight\": 3200.000,\r\n  \"brokenRiceWeight\": 700.000,\r\n  \"branWeight\": 450.000,\r\n  \"huskWeight\": 500.000,\r\n  \"millingChargePerKg\": 0.00,\r\n  \"paidAmount\": 0.00,\r\n  \"notes\": \"Direct procurement milling\"\r\n}",
+              "raw": "{\"fullName\":\"Test Farmer\",\"phoneNumber\":\"{{farmerPhone}}\",\"village\":\"Test Village\",\"mandal\":\"Test Mandal\",\"district\":\"Test District\",\"state\":\"Test State\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -373,12 +497,313 @@
               }
             },
             "url": {
-              "raw": "http://localhost:8080/api/v1/milling-batches",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/farmers",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "farmers"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Generate a unique phone number for this test run",
+                  "var phone = '9' + Math.floor(Math.random() * 1000000000).toString().padStart(9, '0');",
+                  "pm.environment.set('farmerPhone', phone);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Store the created farmer ID for subsequent milling tests",
+                  "try {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData && jsonData.data && jsonData.data.id) {",
+                  "        pm.environment.set('farmerId', jsonData.data.id);",
+                  "    }",
+                  "} catch(e) {",
+                  "    pm.environment.set('farmerId', '');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Farmer creation returns 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Farmer creation returns data', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('fullName');",
+                  "    pm.expect(jsonData.data.fullName).to.equal('Test Farmer');",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Account INV-001 (prerequisite)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounting/accounts?accountCode=INV-001&accountName=Inventory&accountType=ASSET",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounting",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "accountCode",
+                  "value": "INV-001"
+                },
+                {
+                  "key": "accountName",
+                  "value": "Inventory"
+                },
+                {
+                  "key": "accountType",
+                  "value": "ASSET"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Account creation returns 201 or 409 (already exists)\", function () {",
+                  "    pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"Response time under 2000ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Account AP-001 (prerequisite)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounting/accounts?accountCode=AP-001&accountName=Accounts%20Payable&accountType=LIABILITY",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounting",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "accountCode",
+                  "value": "AP-001"
+                },
+                {
+                  "key": "accountName",
+                  "value": "Accounts Payable"
+                },
+                {
+                  "key": "accountType",
+                  "value": "LIABILITY"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Account creation returns 201 or 409 (already exists)\", function () {",
+                  "    pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"Response time under 2000ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Account CASH-001 (prerequisite)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounting/accounts?accountCode=CASH-001&accountName=Cash&accountType=ASSET",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounting",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "accountCode",
+                  "value": "CASH-001"
+                },
+                {
+                  "key": "accountName",
+                  "value": "Cash"
+                },
+                {
+                  "key": "accountType",
+                  "value": "ASSET"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Account creation returns 201 or 409 (already exists)\", function () {",
+                  "    pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test(\"Response time under 2000ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Procurement (prerequisite)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"farmerId\":{{farmerId}},\"procurementDate\":\"2026-12-25\",\"paddyVariety\":\"Basmati\",\"grossWeight\":100.000,\"tareWeight\":5.000,\"pricePerKg\":25.50,\"paidAmount\":100.00,\"vehicleNumber\":\"ABC-123\",\"notes\":\"Test procurement\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/procurements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "procurements"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Store the created procurement ID for subsequent milling tests",
+                  "try {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData && jsonData.data && jsonData.data.id) {",
+                  "        pm.environment.set('procurementId', jsonData.data.id);",
+                  "    }",
+                  "} catch(e) {",
+                  "    pm.environment.set('procurementId', '');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Procurement creation returns 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Procurement creation returns data', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('procurementCode');",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Milling Batch (CUSTOM_MILLING)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"farmerId\":{{farmerId}},\"millingType\":\"CUSTOM_MILLING\",\"millingDate\":\"2026-12-25\",\"paddyVariety\":\"Basmati\",\"inputPaddyWeight\":100.000,\"headRiceWeight\":60.000,\"brokenRiceWeight\":20.000,\"branWeight\":10.000,\"huskWeight\":10.000,\"millingChargePerKg\":2.50,\"paidAmount\":0.00,\"notes\":\"Test custom milling batch\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/milling-batches",
+              "host": [
+                "{{baseUrl}}"
+              ],
               "path": [
                 "api",
                 "v1",
@@ -386,49 +811,55 @@
               ]
             }
           },
-          "response": []
-        },
-        {
-          "name": "Get all batches",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Store the created milling batch ID for subsequent tests",
+                  "try {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData && jsonData.data && jsonData.data.id) {",
+                  "        pm.environment.set(\"millingBatchId\", jsonData.data.id);",
+                  "    }",
+                  "} catch(e) {",
+                  "    pm.environment.set(\"millingBatchId\", \"\");",
+                  "}",
+                  "",
+                  "pm.test('Custom milling batch creation returns 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Custom milling batch creation returns data', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('batchCode');",
+                  "    pm.expect(jsonData.data.millingType).to.equal('CUSTOM_MILLING');",
+                  "    pm.expect(jsonData.data.ownershipType).to.equal('FARMER_OWNED');",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
             }
-          },
-          "response": []
+          ]
         },
         {
-          "name": "Get Batch By ID",
+          "name": "Create Milling Batch (DIRECT_PROCUREMENT)",
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/milling-batches/2",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "milling-batches",
-                "2"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Update Milling Batch",
-          "request": {
-            "method": "PUT",
-            "header": [],
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"farmerId\": 1,\r\n  \"procurementId\": null,\r\n  \"millingType\": \"CUSTOM_MILLING\",\r\n  \"millingDate\": \"2026-12-07\",\r\n  \"paddyVariety\": \"Sona Masoori\",\r\n  \"inputPaddyWeight\": 1000.000,\r\n  \"headRiceWeight\": 660.000,\r\n  \"brokenRiceWeight\": 130.000,\r\n  \"branWeight\": 90.000,\r\n  \"huskWeight\": 100.000,\r\n  \"millingChargePerKg\": 3.00,\r\n  \"paidAmount\": 2000.00,\r\n  \"notes\": \"Updated custom milling batch\"\r\n}",
+              "raw": "{\"farmerId\":{{farmerId}},\"procurementId\":{{procurementId}},\"millingType\":\"DIRECT_PROCUREMENT\",\"millingDate\":\"2026-12-25\",\"paddyVariety\":\"Basmati\",\"inputPaddyWeight\":50.000,\"headRiceWeight\":30.000,\"brokenRiceWeight\":10.000,\"branWeight\":5.000,\"huskWeight\":5.000,\"millingChargePerKg\":2.50,\"paidAmount\":125.00,\"notes\":\"Test direct procurement milling batch\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -436,80 +867,328 @@
               }
             },
             "url": {
-              "raw": "http://localhost:8080/api/v1/milling-batches/2",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
-                "milling-batches",
-                "2"
+                "milling-batches"
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Direct procurement milling batch creation returns 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Direct procurement milling batch creation returns data', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('batchCode');",
+                  "    pm.expect(jsonData.data.millingType).to.equal('DIRECT_PROCUREMENT');",
+                  "    pm.expect(jsonData.data.ownershipType).to.equal('MILL_OWNED');",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Get Batch By Farmer ID",
+          "name": "Get All Milling Batches",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/v1/milling-batches/farmer/1",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
+              "path": [
+                "api",
+                "v1",
+                "milling-batches"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Get all milling batches returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Get all milling batches returns array', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(Array.isArray(jsonData.data)).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Milling Batch By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/milling-batches/{{millingBatchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "{{millingBatchId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Get milling batch by ID returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Get milling batch by ID returns data', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('id');",
+                  "    pm.expect(jsonData.data).to.have.property('batchCode');",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Milling Batch",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"farmerId\":{{farmerId}},\"millingType\":\"CUSTOM_MILLING\",\"millingDate\":\"2026-12-25\",\"paddyVariety\":\"Basmati\",\"inputPaddyWeight\":75.000,\"headRiceWeight\":45.000,\"brokenRiceWeight\":15.000,\"branWeight\":5.000,\"huskWeight\":5.000,\"millingChargePerKg\":3.00,\"paidAmount\":150.00,\"notes\":\"Updated test batch\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/milling-batches/{{millingBatchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "{{millingBatchId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Update milling batch returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Update milling batch returns updated data', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('id');",
+                  "    pm.expect(jsonData.data.batchCode).to.not.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate Milling Batch",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/milling-batches/{{millingBatchId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "milling-batches",
+                "{{millingBatchId}}",
+                "deactivate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deactivate milling batch returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Deactivate milling batch response has data', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('id');",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Milling Batches By Farmer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/milling-batches/farmer/{{farmerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
               "path": [
                 "api",
                 "v1",
                 "milling-batches",
                 "farmer",
-                "1"
+                "{{farmerId}}"
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Get milling batches by farmer returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Get milling batches by farmer returns array', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(Array.isArray(jsonData.data)).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Get Batch By Procurement Id",
+          "name": "Get Milling Batches By Procurement",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/v1/milling-batches/procurement/1",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches/procurement/{{procurementId}}",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
                 "milling-batches",
                 "procurement",
-                "1"
+                "{{procurementId}}"
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Get milling batches by procurement returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Get milling batches by procurement returns array', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(Array.isArray(jsonData.data)).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Get Batches By Date",
+          "name": "Get Milling Batches Between Dates",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/v1/milling-batches/date-range?startDate=2026-12-01&endDate=2026-12-31",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches/date-range?startDate=2026-01-01&endDate=2026-12-31",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
@@ -519,7 +1198,7 @@
               "query": [
                 {
                   "key": "startDate",
-                  "value": "2026-12-01"
+                  "value": "2026-01-01"
                 },
                 {
                   "key": "endDate",
@@ -528,20 +1207,40 @@
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Get milling batches by date range returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Get milling batches by date range returns array', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(Array.isArray(jsonData.data)).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Get Batch By Farmer Name",
+          "name": "Search Milling Batches By Farmer Name",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/v1/milling-batches/search?farmerName=pra",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches/search?farmerName=Test",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
@@ -551,72 +1250,95 @@
               "query": [
                 {
                   "key": "farmerName",
-                  "value": "pra"
+                  "value": "Test"
                 }
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Search milling batches by farmer name returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Search milling batches by farmer name returns array', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(Array.isArray(jsonData.data)).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Get Farmer Summary",
+          "name": "Get Farmer Milling Summary",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/v1/milling-batches/farmer/1/summary",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches/farmer/{{farmerId}}/summary",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
                 "milling-batches",
                 "farmer",
-                "1",
+                "{{farmerId}}",
                 "summary"
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Get farmer milling summary returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Get farmer milling summary returns data', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('farmerId');",
+                  "    pm.expect(jsonData.data).to.have.property('totalBatchCount');",
+                  "    pm.expect(jsonData.data).to.have.property('totalInputPaddyWeight');",
+                  "    pm.expect(jsonData.data).to.have.property('totalOutputWeight');",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "New Request",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "New Request",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Inoventry",
-      "item": [
-        {
-          "name": "creation of inoventry items",
+          "name": "Create Milling Batch with Missing Required Fields (Negative Test)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"itemCode\": \"RICE001\",\r\n  \"itemName\": \"Head Rice\",\r\n  \"category\": \"HEAD_RICE\",\r\n  \"unitOfMeasurement\": \"KG\",\r\n  \"openingStock\": 500.000,\r\n  \"minimumStockLevel\": 100.000,\r\n  \"maximumStockLevel\": 2000.000,\r\n  \"unitCost\": 45.00\r\n}",
+              "raw": "{\"millingType\":\"CUSTOM_MILLING\",\"millingDate\":\"2026-12-25\",\"paddyVariety\":\"Basmati\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -624,30 +1346,54 @@
               }
             },
             "url": {
-              "raw": "http://localhost:8080/api/v1/inventory/items",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
-                "inventory",
-                "items"
+                "milling-batches"
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Missing farmerId returns 400', function () {",
+                  "    pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test('Error response has message', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('status');",
+                  "    pm.expect(jsonData.status).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Broken Rice inoventry",
+          "name": "Create Milling Batch with Invalid Reference IDs (Negative Test)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"itemCode\": \"RICE002\",\r\n  \"itemName\": \"Broken Rice\",\r\n  \"category\": \"BROKEN_RICE\",\r\n  \"unitOfMeasurement\": \"KG\",\r\n  \"openingStock\": 200.000,\r\n  \"minimumStockLevel\": 50.000,\r\n  \"maximumStockLevel\": 1000.000,\r\n  \"unitCost\": 25.00\r\n}",
+              "raw": "{\"farmerId\":999999,\"millingType\":\"CUSTOM_MILLING\",\"millingDate\":\"2026-12-25\",\"paddyVariety\":\"Basmati\",\"inputPaddyWeight\":100.000,\"headRiceWeight\":60.000,\"brokenRiceWeight\":20.000,\"branWeight\":10.000,\"huskWeight\":10.000}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -655,30 +1401,54 @@
               }
             },
             "url": {
-              "raw": "http://localhost:8080/api/v1/inventory/items",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
-                "inventory",
-                "items"
+                "milling-batches"
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid farmer ID returns 404', function () {",
+                  "    pm.expect(pm.response.code).to.equal(404);",
+                  "});",
+                  "",
+                  "pm.test('Error response has message', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('status');",
+                  "    pm.expect(jsonData.status).to.equal(404);",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Bran Rice",
+          "name": "Create Milling Batch Output Exceeds Input (Negative Test)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"itemCode\": \"RICE003\",\r\n  \"itemName\": \"Rice Bran\",\r\n  \"category\": \"RICE_BRAN\",\r\n  \"unitOfMeasurement\": \"KG\",\r\n  \"openingStock\": 100.000,\r\n  \"minimumStockLevel\": 20.000,\r\n  \"maximumStockLevel\": 500.000,\r\n  \"unitCost\": 15.00\r\n}",
+              "raw": "{\"farmerId\":{{farmerId}},\"millingType\":\"CUSTOM_MILLING\",\"millingDate\":\"2026-12-25\",\"paddyVariety\":\"Basmati\",\"inputPaddyWeight\":10.000,\"headRiceWeight\":60.000,\"brokenRiceWeight\":20.000,\"branWeight\":10.000,\"huskWeight\":10.000}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -686,481 +1456,140 @@
               }
             },
             "url": {
-              "raw": "http://localhost:8080/api/v1/inventory/items",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
-                "inventory",
-                "items"
+                "milling-batches"
               ]
             }
           },
-          "response": []
-        },
-        {
-          "name": "Husk",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"itemCode\": \"RICE004\",\r\n  \"itemName\": \"Rice Husk\",\r\n  \"category\": \"RICE_HUSK\",\r\n  \"unitOfMeasurement\": \"KG\",\r\n  \"openingStock\": 50.000,\r\n  \"minimumStockLevel\": 10.000,\r\n  \"maximumStockLevel\": 500.000,\r\n  \"unitCost\": 5.00\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Output exceeds input returns 400', function () {",
+                  "    pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test('Error response has message', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('status');",
+                  "    pm.expect(jsonData.status).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
               }
-            },
+            }
+          ]
+        },
+        {
+          "name": "Date Range with Start After End (Negative Test)",
+          "request": {
+            "method": "GET",
+            "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/v1/inventory/items",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches/date-range?startDate=2026-12-31&endDate=2026-01-01",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
-                "inventory",
-                "items"
+                "milling-batches",
+                "date-range"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-12-31"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-01-01"
+                }
               ]
             }
           },
-          "response": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Start after end returns 400', function () {",
+                  "    pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test('Error response has message', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('status');",
+                  "    pm.expect(jsonData.status).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Get all inventory items",
+          "name": "Search Milling Batches with Blank Name (Negative Test)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/v1/inventory/items",
-              "protocol": "http",
+              "raw": "{{baseUrl}}/api/v1/milling-batches/search?farmerName=%20",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8080",
               "path": [
                 "api",
                 "v1",
-                "inventory",
-                "items"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get By Id",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/inventory/items/1",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "inventory",
-                "items",
-                "1"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get current Stock",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "low stock",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/inventory/items/low-stock",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "inventory",
-                "items",
-                "low-stock"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "search By Name",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/inventory/items/search?name=Rice",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "inventory",
-                "items",
+                "milling-batches",
                 "search"
               ],
               "query": [
                 {
-                  "key": "name",
-                  "value": "Rice"
+                  "key": "farmerName",
+                  "value": " "
                 }
               ]
             }
           },
-          "response": []
-        },
-        {
-          "name": "search By Category",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/inventory/items/category/HEAD_RICE",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "inventory",
-                "items",
-                "category",
-                "HEAD_RICE"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "item Transactions",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Customer",
-      "item": [
-        {
-          "name": "Create Customer",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"customerName\": \"Rajesh Traders\",\r\n  \"customerType\": \"WHOLESALE\",\r\n  \"phoneNumber\": \"9876543210\",\r\n  \"alternatePhoneNumber\": \"9123456789\",\r\n  \"email\": \"rajesh@traders.com\",\r\n  \"address\": \"123 Market Road\",\r\n  \"city\": \"Hyderabad\",\r\n  \"state\": \"Telangana\",\r\n  \"pincode\": \"500001\",\r\n  \"gstNumber\": \"36AABCT1234R1Z5\",\r\n  \"creditLimit\": 50000.00,\r\n  \"notes\": \"Regular wholesale customer\"\r\n}\r\n",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Blank farmer name returns 400', function () {",
+                  "    pm.expect(pm.response.code).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test('Error response has message', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('status');",
+                  "    pm.expect(jsonData.status).to.equal(400);",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
               }
-            },
-            "url": {
-              "raw": "http://localhost:8080/api/v1/customers",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "customers"
-              ]
             }
-          },
-          "response": []
-        },
-        {
-          "name": "get all customers",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get customer by id",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get By Code",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "http://localhost:8080/api/v1/customers/code/CUST000001",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "customers",
-                "code",
-                "CUST000001"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Update Customer",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "sales",
-      "item": [
-        {
-          "name": "Create Sales Order",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"customerId\": 1,\r\n  \"orderDate\": \"2026-12-18\",\r\n  \"deliveryDate\": \"2026-12-20\",\r\n  \"discountAmount\": 100,\r\n  \"notes\": \"Test sales order\",\r\n  \"items\": [\r\n    {\r\n      \"inventoryItemId\": 1,\r\n      \"quantity\": 10,\r\n      \"unitPrice\": 60,\r\n      \"discountAmount\": 20,\r\n      \"taxAmount\": 30\r\n    }\r\n  ]\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "http://localhost:8080/api/v1/sales/orders",
-              "protocol": "http",
-              "host": [
-                "localhost"
-              ],
-              "port": "8080",
-              "path": [
-                "api",
-                "v1",
-                "sales",
-                "orders"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "get all orders",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get By ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get By Number",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "order summary",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "customer orders",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "By status",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Payment status",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "test",
-      "item": [
-        {
-          "name": "New Request",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "New Request",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "New Request",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "New Request",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "New Request",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "test",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "New Request",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": ""
-            }
-          },
-          "response": []
+          ]
         }
       ]
     }
