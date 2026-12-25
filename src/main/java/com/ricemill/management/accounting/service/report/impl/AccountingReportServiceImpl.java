@@ -134,10 +134,51 @@ public class AccountingReportServiceImpl implements AccountingReportService {
 
     @Override
     public BigDecimal getCashFlowSummary(LocalDateTime startDate, LocalDateTime endDate) {
-        // Cash flow = income - expenses (based on posted journal entries)
-        BigDecimal income = getIncomeSummary(startDate, endDate);
-        BigDecimal expenses = getExpenseSummary(startDate, endDate);
-        return income.subtract(expenses).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        // Genuine cash flow: track movements in cash/bank accounts via FinancialTransaction
+        // Using transactionType INCOME/EXPRESS/ADJUSTMENT/TRANSFER to classify movements
+        List<FinancialTransaction> transactions;
+        if (startDate != null && endDate != null) {
+            transactions = transactionRepository.findByTransactionDateBetweenOrderByTransactionDateDesc(startDate, endDate);
+        } else {
+            transactions = transactionRepository.findAllByOrderByTransactionDateDesc();
+        }
+
+        BigDecimal cashInflows = BigDecimal.ZERO;
+        BigDecimal cashOutflows = BigDecimal.ZERO;
+
+        for (FinancialTransaction t : transactions) {
+            // Only track CASH and BANK_TRANSFER payment methods
+            if (t.getPaymentMethod() != PaymentMethod.CASH
+                    && t.getPaymentMethod() != PaymentMethod.BANK_TRANSFER) continue;
+            BigDecimal absAmount = t.getAmount().abs();
+
+            switch (t.getTransactionType()) {
+                case INCOME:
+                    // Money coming into the account = cash inflow
+                    cashInflows = cashInflows.add(absAmount);
+                    break;
+                case EXPENSE:
+                    // Money going out of the account = cash outflow
+                    cashOutflows = cashOutflows.add(absAmount);
+                    break;
+                case TRANSFER:
+                    // Transfer between accounts: the FinancialTransaction only records
+                    // the source (fromAccount). The destination is not tracked in the model.
+                    // To avoid artificial net cash flow, transfers are excluded.
+                    // Limitation: the model cannot verify both endpoints of a transfer.
+                    break;
+                case ADJUSTMENT:
+                    // Adjustment direction cannot be determined from the model alone.
+                    // Limitation: excluded from net cash flow.
+                    break;
+                default:
+                    // Other transaction types excluded
+                    break;
+            }
+        }
+
+        BigDecimal netCashFlow = cashInflows.subtract(cashOutflows);
+        return netCashFlow.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
     }
 
     @Override
@@ -199,7 +240,8 @@ public class AccountingReportServiceImpl implements AccountingReportService {
     @Override
     public List<Object[]> getTrialBalanceByDate(LocalDate date) {
         LocalDate targetDate = date != null ? date : LocalDate.now();
-        LocalDateTime cutoff = targetDate.atStartOfDay();
+        // Include all entries up to and including the end of the target date
+        LocalDateTime cutoff = targetDate.plusDays(1).atStartOfDay();
         List<JournalEntry> entries = journalEntryRepository.findByStatusAndTransactionDateBefore(JournalEntry.Status.POSTED, cutoff);
         List<Account> accounts = accountRepository.findByIsActiveTrueOrderByAccountCodeAsc();
         List<Object[]> trialBalance = accounts.stream()
@@ -267,6 +309,7 @@ public class AccountingReportServiceImpl implements AccountingReportService {
                         entry.getTransactionDate(),
                         entry.getDescription(),
                         entry.getStatus(),
+                        Boolean.TRUE.equals(entry.getReversed()) ? "REVERSED" : "ACTIVE",
                         entry.getReferenceType(),
                         entry.getReferenceId()
                 })
@@ -299,5 +342,59 @@ public class AccountingReportServiceImpl implements AccountingReportService {
             }
         }
         return totalPayable.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+    }
+
+    @Override
+    public BigDecimal[] getAccountsReceivableReconciliation() {
+        // Calculate subledger total (sum of customer outstanding balances)
+        List<com.ricemill.management.customer.entity.Customer> customers = customerRepository.findByActiveTrue();
+        BigDecimal subledgerTotal = BigDecimal.ZERO;
+        for (com.ricemill.management.customer.entity.Customer customer : customers) {
+            if (customer.getOutstandingBalance() != null) {
+                subledgerTotal = subledgerTotal.add(customer.getOutstandingBalance());
+            }
+        }
+        subledgerTotal = subledgerTotal.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+
+        // Calculate GL control account balance (AR-001)
+        BigDecimal glBalance = null;
+        try {
+            Account arAccount = accountRepository.findByAccountCode("AR-001").orElse(null);
+            if (arAccount != null && arAccount.getCurrentBalance() != null) {
+                glBalance = arAccount.getCurrentBalance().setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+            }
+        } catch (Exception e) {
+            // AR-001 control account not found - GL balance unavailable
+            glBalance = null;
+        }
+
+        return new BigDecimal[]{subledgerTotal, glBalance};
+    }
+
+    @Override
+    public BigDecimal[] getAccountsPayableReconciliation() {
+        // Calculate subledger total (sum of procurement balance amounts)
+        List<com.ricemill.management.procurement.entity.Procurement> procurements = procurementRepository.findByActiveTrue();
+        BigDecimal subledgerTotal = BigDecimal.ZERO;
+        for (com.ricemill.management.procurement.entity.Procurement procurement : procurements) {
+            if (procurement.getBalanceAmount() != null) {
+                subledgerTotal = subledgerTotal.add(procurement.getBalanceAmount());
+            }
+        }
+        subledgerTotal = subledgerTotal.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+
+        // Calculate GL control account balance (AP-001)
+        BigDecimal glBalance = null;
+        try {
+            Account apAccount = accountRepository.findByAccountCode("AP-001").orElse(null);
+            if (apAccount != null && apAccount.getCurrentBalance() != null) {
+                glBalance = apAccount.getCurrentBalance().setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+            }
+        } catch (Exception e) {
+            // AP-001 control account not found - GL balance unavailable
+            glBalance = null;
+        }
+
+        return new BigDecimal[]{subledgerTotal, glBalance};
     }
 }

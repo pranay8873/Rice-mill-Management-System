@@ -33,9 +33,15 @@ public interface AccountingReportService {
     /** Get Journal Entry report */
     List<Object[]> getJournalEntryReport(LocalDateTime startDate, LocalDateTime endDate);
 
-    /** Get Accounts Receivable */
+    /** Get Accounts Receivable - sum of all active customer outstanding balances (subledger total) */
     BigDecimal getAccountsReceivable();
 
-    /** Get Accounts Payable */
+    /** Get Accounts Payable - sum of all procurement balance amounts (subledger total) */
     BigDecimal getAccountsPayable();
+
+    /** Get AR subledger total and GL control account (AR-001) balance for reconciliation */
+    BigDecimal[] getAccountsReceivableReconciliation();
+
+    /** Get AP subledger total and GL control account (AP-001) balance for reconciliation */
+    BigDecimal[] getAccountsPayableReconciliation();
 }
