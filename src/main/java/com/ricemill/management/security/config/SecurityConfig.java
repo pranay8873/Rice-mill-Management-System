@@ -56,6 +56,7 @@ public class SecurityConfig {
         http
             .csrf(csrf -> csrf
                 .csrfTokenRepository(org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .csrfTokenRequestHandler(new org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler())
                 .requireCsrfProtectionMatcher(request -> {
                     String path = request.getRequestURI();
                     // CSRF protection only for cookie-based refresh/logout operations
