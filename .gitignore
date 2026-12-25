@@ -7,6 +7,9 @@ target/
 .env.*
 !.env.example
 
+# Postman environment files (may contain credentials)
+*.postman_environment.json
+
 # IDE
 .idea/
 *.iml
@@ -25,6 +28,9 @@ Thumbs.db
 # Logs
 *.log
 logs/
+
+# Postman reports
+postman/reports/
 
 # Build output
 build/
