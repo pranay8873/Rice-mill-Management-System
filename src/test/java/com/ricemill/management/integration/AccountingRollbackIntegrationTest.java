@@ -8,13 +8,11 @@ import com.ricemill.management.accounting.enums.TransactionType;
 import com.ricemill.management.accounting.repository.AccountRepository;
 import com.ricemill.management.accounting.repository.JournalEntryRepository;
 import com.ricemill.management.accounting.service.JournalEntryService;
-import com.ricemill.management.common.exception.ResourceNotFoundException;
-import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-import jakarta.persistence.EntityManager;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -49,13 +47,17 @@ class AccountingRollbackIntegrationTest {
         cash.setIsActive(true);
         cash = accountRepository.saveAndFlush(cash);
 
+        // The "other" account is deliberately INACTIVE so that posting fails
+        // with a genuine business-rule violation (account must be active).
+        // This avoids any database-specific SQL to disable referential integrity
+        // and works on both H2 and MySQL.
         Account other = new Account();
         other.setAccountCode("OTHER-RB");
         other.setAccountName("Other RB");
         other.setAccountType(AccountType.INCOME);
         other.setOpeningBalance(new BigDecimal("0"));
         other.setCurrentBalance(new BigDecimal("0"));
-        other.setIsActive(true);
+        other.setIsActive(false);
         other = accountRepository.saveAndFlush(other);
 
         // Create entry referencing both accounts
@@ -81,26 +83,26 @@ class AccountingRollbackIntegrationTest {
         entry = journalEntryRepository.saveAndFlush(entry);
         final Long entryId = entry.getId();
         final Long cashId = cash.getId();
+        final String journalNumber = entry.getJournalNumber();
 
-        // Point the second line at a non-existent account id to force failure during posting
-        entityManager.createNativeQuery("SET REFERENTIAL_INTEGRITY FALSE").executeUpdate();
-        entityManager.createNativeQuery("UPDATE journal_entry_lines SET account_id = ? WHERE journal_entry_id = ? AND account_id = ?")
-                .setParameter(1, 999999L)
-                .setParameter(2, entryId)
-                .setParameter(3, other.getId())
-                .executeUpdate();
-        entityManager.createNativeQuery("SET REFERENTIAL_INTEGRITY TRUE").executeUpdate();
+        entityManager.flush();
         entityManager.clear();
 
-        // posting should throw (account not found)
-        assertThrows(EntityNotFoundException.class, () -> journalEntryService.postEntry(entryId));
+        // posting should throw (inactive account)
+        assertThrows(IllegalArgumentException.class, () -> journalEntryService.postEntry(entryId));
 
-        // entry should remain DRAFT
+        // entry should remain DRAFT (no partial posting)
         JournalEntry after = journalEntryRepository.findById(entryId).orElseThrow();
         assertEquals(JournalEntry.Status.DRAFT, after.getStatus());
 
         // cash balance unchanged
         Account cashAfter = accountRepository.findById(cashId).orElseThrow();
         assertEquals(0, new BigDecimal("1000").compareTo(cashAfter.getCurrentBalance()));
+
+        // no posted journal with this number should exist
+        boolean anyPosted = journalEntryRepository.findAll().stream()
+                .anyMatch(je -> journalNumber.equals(je.getJournalNumber())
+                        && je.getStatus() == JournalEntry.Status.POSTED);
+        assertFalse(anyPosted, "No partially posted journal should remain");
     }
 }
