@@ -1,0 +1,72 @@
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { PublicOnlyRoute } from './components/auth/PublicOnlyRoute';
+import { AppLayout } from './components/layout/AppLayout';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { FullPageLoader } from './components/ui/Feedback';
+import { NAVIGATION_ITEMS } from './config/navigation';
+import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
+
+// Route-level code splitting for faster initial load
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const ModulePlaceholderPage = lazy(() => import('./pages/ModulePlaceholderPage'));
+const UnauthorizedPage = lazy(() => import('./pages/UnauthorizedPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+
+const plannedModules = NAVIGATION_ITEMS.filter((item) => item.phaseStatus === 'planned');
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <BrowserRouter>
+        <ToastProvider>
+          <AuthProvider>
+            <Suspense fallback={<FullPageLoader />}>
+              <Routes>
+                <Route
+                  path="/login"
+                  element={
+                    <PublicOnlyRoute>
+                      <LoginPage />
+                    </PublicOnlyRoute>
+                  }
+                />
+
+                <Route
+                  element={
+                    <ProtectedRoute>
+                      <AppLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route index element={<Navigate to="/dashboard" replace />} />
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+                  {plannedModules.map((module) => (
+                    <Route
+                      key={module.id}
+                      path={module.path}
+                      element={
+                        <ProtectedRoute allowedRoles={module.allowedRoles}>
+                          <ModulePlaceholderPage module={module} />
+                        </ProtectedRoute>
+                      }
+                    />
+                  ))}
+                </Route>
+
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
+          </AuthProvider>
+        </ToastProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
+  );
+}

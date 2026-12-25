@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Refined Rice Mill Agro-Industrial Palette */
+  --color-brand: #154c3b;
+  --color-brand-dark: #0f382b;
+  --color-brand-light: #1e6b53;
+  --color-brand-soft: #e9f2ee;
+  --color-brand-ring: #248063;
+
+  --color-sidebar: #10241d;
+  --color-sidebar-surface: #163026;
+  --color-sidebar-hover: #1b3a2e;
+  --color-sidebar-border: rgba(255, 255, 255, 0.08);
+
+  --color-grain: #b67a21;
+  --color-grain-light: #cf9238;
+  --color-grain-soft: #fbf3e4;
+
+  --color-canvas: #f5f6f3;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #fafbf9;
+  --color-line: #e2e6e0;
+  --color-line-strong: #cdd3cb;
+
+  --color-ink: #17211d;
+  --color-ink-secondary: #4e5d56;
+  --color-ink-muted: #75837c;
+
+  --color-success: #166534;
+  --color-success-soft: #ecfdf3;
+  --color-warning: #92400e;
+  --color-warning-soft: #fffbeb;
+  --color-danger: #991b1b;
+  --color-danger-soft: #fef2f2;
+  --color-info: #155e75;
+  --color-info-soft: #ecfeff;
+
+  --shadow-card: 0 1px 2px rgba(16, 36, 29, 0.04), 0 4px 12px -4px rgba(16, 36, 29, 0.05);
+  --shadow-elevated: 0 12px 32px -8px rgba(16, 36, 29, 0.14), 0 2px 6px rgba(16, 36, 29, 0.06);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out both;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #ebeee9 25%,
+    #f4f6f3 50%,
+    #ebeee9 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cfd5cd;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #aeb7ab;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
