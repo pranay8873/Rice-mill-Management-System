@@ -66,10 +66,40 @@ On error:
 - **Params (query):** `currentPassword`, `newPassword`
 - **Response (200):** Password changed. All refresh tokens revoked.
 
-### 2.6 Bootstrap Admin (one-time setup)
+### 2.6 Bootstrap Admin (developer-only provisioning with setup key)
 - **Endpoint:** `POST /api/v1/auth/bootstrap-admin`
 - **Body (JSON):** `{ setupKey, username, password, email, fullName }`
-- **Response (201):** Admin created. Only works if no admin exists and setup key matches.
+- **Response (201):** Admin created. Only works if no admin exists and `ADMIN_SETUP_KEY` matches. Never exposed on the login page.
+
+### 2.7 Public vs Authenticated Endpoint Policy
+
+| Endpoint | Access | Notes |
+|----------|--------|-------|
+| `POST /api/v1/auth/login` | Public | Form-urlencoded (`username`, `password`) |
+| `POST /api/v1/auth/refresh` | Public (Cookie + CSRF) | Requires `refreshToken` cookie + `X-XSRF-TOKEN` |
+| `POST /api/v1/auth/logout` | Public (Cookie + CSRF) | Requires `refreshToken` cookie + `X-XSRF-TOKEN` |
+| `POST /api/v1/auth/bootstrap-admin` | Public (Setup Key) | Developer-only one-time provisioning; not exposed in UI |
+| `POST /api/v1/auth/farmer/request-otp` | Public | Requests 6-digit SMS OTP for an existing active farmer (5m expiry, 60s cooldown, IP + mobile rate limits, returns `503` if SMS provider unconfigured) |
+| `POST /api/v1/auth/farmer/verify-otp` | Public | Verifies hashed single-use OTP and issues standard JWT access token + HttpOnly refresh cookie (`FARMER` role) |
+| `GET /api/v1/farmer-portal/**` | `FARMER` only | Self-service profile, overview, procurements, milling batches & payment summaries (scoped strictly to authenticated farmer) |
+| `POST /api/v1/public/farmers/register` | Public | Creates `Farmer` record only (never a `User` login); returns `{ farmerCode, message }` only |
+| `GET /api/v1/farmers/**`, `POST/PUT/PATCH /api/v1/farmers/**` | Staff (`ADMIN`/`MANAGER`/`ACCOUNTANT`/`OPERATOR`) | Write (`POST`, `PUT`, `/deactivate`, `/activate`) requires `ADMIN`, `MANAGER`, or `OPERATOR`; `FARMER` denied (`403`) |
+| `GET /api/v1/auth/me`, `POST /api/v1/auth/change-password` | Authenticated | Allowed even when `mustChangePassword=true` |
+| `/api/v1/users/**` | `ADMIN` only | `POST` creates `MANAGER`/`ACCOUNTANT`/`OPERATOR` only with `mustChangePassword=true` |
+| All other `/api/v1/**` endpoints | Authenticated + Role rules | Blocked with `403` while `mustChangePassword=true` |
+
+Public `/api/v1/auth/setup/status` and `/api/v1/auth/setup/register-admin` endpoints have been **removed**.
+
+### 2.8 Safe Legacy `admin` Account Recovery (No HTTP Endpoint)
+If an older database already contains the seeded `username='admin'`, `email='admin@ricemill.local'` row with `phone_number IS NULL`, start the backend **once** with:
+- `RECOVER_LEGACY_ADMIN=true`
+- `LEGACY_ADMIN_FULL_NAME`
+- `LEGACY_ADMIN_USERNAME`
+- `LEGACY_ADMIN_EMAIL`
+- `LEGACY_ADMIN_PHONE`
+- `LEGACY_ADMIN_PASSWORD`
+
+This updates the existing row in place (BCrypt password, increments `token_version`, revokes all refresh tokens), preserves all business data, refuses to run again once migrated, and exposes **no public HTTP endpoint**. Unset these environment variables after the first successful startup.
 
 ## 3. JWT and Token Handling
 
@@ -139,8 +169,24 @@ CSRF protection applies **only** to cookie-based operations:
 
 ## 7. Module API Reference
 
-### 7.1 Farmers (`/api/v1/farmers`)
-- `POST /` — Create farmer. Body: `{ fullName, phoneNumber, alternatePhoneNumber?, village?, mandal?, district?, state?, pinCode? }`. Returns 201.
+### 7.1 Farmers (`/api/v1/farmers` & public `/api/v1/public/farmers/register`)
+- `POST /api/v1/public/farmers/register` — Public farmer self-registration (no auth). Body: same as create below. Returns `201` with `{ farmerCode, message }` only; never creates a `User` login account.
+- `POST /api/v1/farmers/` — Register farmer (authenticated: `ADMIN`, `MANAGER`, `OPERATOR`). Body: `{ fullName, phoneNumber, alternatePhoneNumber?, village?, mandal?, district?, state?, pinCode? }`. Returns 201.
+- `PATCH /api/v1/farmers/{id}/activate` — Reactivate an inactive farmer (`ADMIN`, `MANAGER`, `OPERATOR`). Returns `200`, `409` if already active, `404` if not found.
+
+### 7.1b Farmer OTP Environment Variables
+- `OTP_SMS_ENABLED` (`false` by default — must be `true` for real SMS delivery)
+- `OTP_SMS_PROVIDER_URL` (HTTP/REST SMS gateway URL accepting JSON POST `{ to, senderId, message }`)
+- `OTP_SMS_API_KEY` (Bearer API key for SMS gateway)
+- `OTP_SMS_SENDER_ID` (defaults to `RICEMILL`)
+- `OTP_HMAC_SECRET` (optional dedicated HMAC-SHA256 secret for OTP hashing; defaults to `JWT_SECRET`)
+
+### 7.1c Farmer Portal (`/api/v1/farmer-portal`) — `FARMER` role only
+- `GET /profile` — Authenticated farmer's own profile.
+- `GET /overview` — Own procurement & milling summaries plus `unsupportedMetrics` notes.
+- `GET /procurements` — Own procurement records.
+- `GET /milling-batches` — Own milling batches.
+- `GET /payments` — Own per-record payment summaries (`PROCUREMENT` / `MILLING`).
 - `GET /{id}` — Get by ID.
 - `GET /` — Get all active farmers.
 - `PUT /{id}` — Update farmer. Body: same as create.
@@ -281,13 +327,13 @@ CSRF protection applies **only** to cookie-based operations:
 - Farmer Procurement: `GET /farmer-procurement/summary/{farmerId}`, `GET /farmer-procurement/by-date-range?startDate=&endDate=`
 
 ### 7.14 Users (`/api/v1/users`) — ADMIN only
-- `POST /` — Create user (query params: `username`, `email`, `password`, `fullName?`, `roles?`).
+- `POST /` — Create staff account. Body (JSON): `{ fullName, username, email, phoneNumber, role (MANAGER|ACCOUNTANT|OPERATOR), temporaryPassword }`. Rejects `ADMIN` role. Sets `mustChangePassword=true`.
 - `GET /` — Get all users.
 - `GET /{id}` — Get by ID.
 - `PUT /{id}` — Update user (query params: `email?`, `fullName?`).
-- `PATCH /{id}/deactivate` — Deactivate.
-- `PATCH /{id}/role` — Assign roles (query param: `roles`).
-- `PATCH /{id}/reset-password` — Reset password (query param: `newPassword`).
+- `PATCH /{id}/deactivate` — Deactivate user and revoke refresh tokens.
+- `PATCH /{id}/role` — Assign staff roles (query param: `roles`; rejects `ADMIN`).
+- `PATCH /{id}/reset-password` — Reset temporary password (query param: `newPassword`, min 8 chars; sets `mustChangePassword=true` and revokes refresh tokens).
 
 ## 8. Missing or Problematic API Functionality
 
