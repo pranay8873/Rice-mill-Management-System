@@ -17,6 +17,7 @@ import com.ricemill.management.farmer.repository.FarmerRepository;
 import com.ricemill.management.procurement.entity.Procurement;
 import com.ricemill.management.procurement.repository.ProcurementRepository;
 import com.ricemill.management.sales.entity.SalesOrder;
+import com.ricemill.management.sales.enums.SalesOrderStatus;
 import com.ricemill.management.sales.repository.SalesOrderRepository;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
@@ -78,12 +79,15 @@ public class DashboardServiceImpl implements DashboardService {
         LocalDate start = parseDate(startDate);
         LocalDate end = parseDate(endDate);
 
-        // Farmers
-        List<Farmer> allFarmers = farmerRepository.findByActiveTrue().stream()
+        // Farmers (total includes inactive farmers; active reflects active subset)
+        List<Farmer> allFarmers = farmerRepository.findAll().stream()
                 .filter(f -> inRange(f.getCreatedAt() != null ? f.getCreatedAt().toLocalDate() : null, start, end))
                 .collect(Collectors.toList());
+        long activeFarmersCount = allFarmers.stream()
+                .filter(f -> Boolean.TRUE.equals(f.getActive()))
+                .count();
         dto.setTotalFarmers((long) allFarmers.size());
-        dto.setActiveFarmers((long) allFarmers.size());
+        dto.setActiveFarmers(activeFarmersCount);
 
         // Procurement
         List<Procurement> allProcurements = procurementRepository.findByActiveTrue().stream()
@@ -99,21 +103,21 @@ public class DashboardServiceImpl implements DashboardService {
         dto.setTotalProcurementQuantity(totalQty);
         dto.setTotalProcurementValue(totalValue);
 
-        // Customers - count distinct customers from sales orders
-        List<SalesOrder> allSalesOrders = salesOrderRepository.findByActiveTrue().stream()
+        // Customers & Sales - exclude DRAFT and CANCELLED orders from revenue and customer aggregates
+        List<SalesOrder> recognizedSales = salesOrderRepository.findByActiveTrue().stream()
                 .filter(s -> inRange(s.getOrderDate(), start, end))
+                .filter(s -> isRecognizedSale(s.getOrderStatus()))
                 .collect(Collectors.toList());
         Set<Long> customerIds = new HashSet<>();
-        for (SalesOrder s : allSalesOrders) {
+        for (SalesOrder s : recognizedSales) {
             customerIds.add(s.getCustomer().getId());
         }
         dto.setTotalCustomers((long) customerIds.size());
 
         // Sales
-        List<SalesOrder> allSales = allSalesOrders;
-        dto.setTotalSales((long) allSales.size());
+        dto.setTotalSales((long) recognizedSales.size());
         BigDecimal totalRevenue = BigDecimal.ZERO;
-        for (SalesOrder s : allSales) {
+        for (SalesOrder s : recognizedSales) {
             totalRevenue = totalRevenue.add(s.getTotalAmount());
         }
         dto.setTotalSalesRevenue(totalRevenue);
@@ -286,12 +290,16 @@ public class DashboardServiceImpl implements DashboardService {
         List<SalesOrder> allSales = salesOrderRepository.findByActiveTrue().stream()
                 .filter(s -> inRange(s.getOrderDate(), start, end))
                 .collect(Collectors.toList());
-        dto.setTotalSalesCount((long) allSales.size());
+        // Exclude DRAFT and CANCELLED orders from financial/revenue aggregates; keep them in statusSummary.
+        List<SalesOrder> recognizedSales = allSales.stream()
+                .filter(s -> isRecognizedSale(s.getOrderStatus()))
+                .collect(Collectors.toList());
+        dto.setTotalSalesCount((long) recognizedSales.size());
 
         BigDecimal totalAmount = BigDecimal.ZERO;
         BigDecimal totalReceived = BigDecimal.ZERO;
 
-        for (SalesOrder s : allSales) {
+        for (SalesOrder s : recognizedSales) {
             totalAmount = totalAmount.add(s.getTotalAmount());
             totalReceived = totalReceived.add(s.getPaidAmount());
         }
@@ -302,7 +310,7 @@ public class DashboardServiceImpl implements DashboardService {
 
         // Sales by date summary
         Map<String, BigDecimal> dateMap = new LinkedHashMap<>();
-        for (SalesOrder s : allSales) {
+        for (SalesOrder s : recognizedSales) {
             String dateKey = s.getOrderDate().format(DateTimeFormatter.ISO_LOCAL_DATE);
             BigDecimal current = dateMap.getOrDefault(dateKey, BigDecimal.ZERO);
             dateMap.put(dateKey, current.add(s.getTotalAmount()));
@@ -318,7 +326,7 @@ public class DashboardServiceImpl implements DashboardService {
 
         // Sales by customer summary
         Map<String, BigDecimal> customerMap = new LinkedHashMap<>();
-        for (SalesOrder s : allSales) {
+        for (SalesOrder s : recognizedSales) {
             String customerKey = s.getCustomer().getCustomerCode() + " - " + s.getCustomer().getCustomerName();
             BigDecimal current = customerMap.getOrDefault(customerKey, BigDecimal.ZERO);
             customerMap.put(customerKey, current.add(s.getTotalAmount()));
@@ -479,8 +487,10 @@ public class DashboardServiceImpl implements DashboardService {
             count++;
         }
 
-        // Sort by most recent first
-        activities.sort((a, b) -> b.getActivityDate().compareTo(a.getActivityDate()));
+        // Sort by most recent first (null-safe)
+        activities.sort(Comparator.comparing(
+                DashboardRecentActivityDTO::getActivityDate,
+                Comparator.nullsLast(Comparator.reverseOrder())));
 
         // Return max 10 activities
         if (activities.size() > 10) {
@@ -488,5 +498,11 @@ public class DashboardServiceImpl implements DashboardService {
         }
 
         return activities;
+    }
+
+    private boolean isRecognizedSale(SalesOrderStatus status) {
+        return status != null
+                && status != SalesOrderStatus.DRAFT
+                && status != SalesOrderStatus.CANCELLED;
     }
 }

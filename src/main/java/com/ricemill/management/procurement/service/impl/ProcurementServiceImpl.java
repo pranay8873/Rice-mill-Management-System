@@ -27,6 +27,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Business rules for paddy procurement.
@@ -140,14 +143,26 @@ public class ProcurementServiceImpl implements ProcurementService {
         Account cashAccount = findAccountByCode("CASH-001");
 
         List<JournalEntry> existingEntries = journalEntryRepository.findByReferenceTypeAndReferenceId(TransactionType.ADJUSTMENT, procurement.getId());
+        String baseJournalNumber = "JE-PROC-" + procurement.getProcurementCode();
         for (JournalEntry je : existingEntries) {
-            if (je.getStatus() == JournalEntry.Status.POSTED && !Boolean.TRUE.equals(je.getReversed())) {
+            if (isProcurementJournalEntry(je, baseJournalNumber)
+                    && je.getStatus() == JournalEntry.Status.POSTED
+                    && !Boolean.TRUE.equals(je.getReversed())) {
                 journalEntryService.reverseEntry(je.getId());
             }
         }
 
-        // Create new journal entry for the updated procurement
-        String journalNumber = "JE-PROC-" + procurement.getProcurementCode() + "-U";
+        // Create new journal entry for the updated procurement with a unique short suffix (fits column length 30)
+        Set<String> usedJournalNumbers = existingEntries.stream()
+                .map(JournalEntry::getJournalNumber)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        int updateVersion = 1;
+        String journalNumber = baseJournalNumber + "-U" + updateVersion;
+        while (usedJournalNumbers.contains(journalNumber)) {
+            updateVersion++;
+            journalNumber = baseJournalNumber + "-U" + updateVersion;
+        }
         JournalEntry entry = journalEntryService.createEntry(journalNumber,
                 "Procurement update: " + procurement.getProcurementCode(), TransactionType.ADJUSTMENT, procurement.getId());
 
@@ -193,8 +208,11 @@ public class ProcurementServiceImpl implements ProcurementService {
 
         List<JournalEntry> existingEntries = journalEntryRepository.findByReferenceTypeAndReferenceId(
                 TransactionType.ADJUSTMENT, procurement.getId());
+        String baseJournalNumber = "JE-PROC-" + procurement.getProcurementCode();
         for (JournalEntry je : existingEntries) {
-            if (je.getStatus() == JournalEntry.Status.POSTED && !Boolean.TRUE.equals(je.getReversed())) {
+            if (isProcurementJournalEntry(je, baseJournalNumber)
+                    && je.getStatus() == JournalEntry.Status.POSTED
+                    && !Boolean.TRUE.equals(je.getReversed())) {
                 journalEntryService.reverseEntry(je.getId());
             }
         }
@@ -371,6 +389,11 @@ public class ProcurementServiceImpl implements ProcurementService {
 
     private BigDecimal defaultZero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private boolean isProcurementJournalEntry(JournalEntry je, String baseJournalNumber) {
+        String jn = je.getJournalNumber();
+        return jn != null && (jn.equals(baseJournalNumber) || jn.startsWith(baseJournalNumber + "-U"));
     }
 
     private Account findAccountByCode(String accountCode) {

@@ -531,8 +531,15 @@ public class SalesServiceImpl implements SalesService {
         if (wasConfirmed) {
             List<JournalEntry> entries = journalEntryRepository.findByReferenceTypeAndReferenceId(
                 com.ricemill.management.accounting.enums.TransactionType.ADJUSTMENT, order.getId());
+            String orderJournalNumber = "JE-SO-" + order.getOrderNumber();
+            String paymentJournalPrefix = "JE-PAY-" + order.getOrderNumber() + "-";
             for (JournalEntry je : entries) {
-                if (je.getStatus() == JournalEntry.Status.POSTED && !Boolean.TRUE.equals(je.getReversed())) {
+                String jn = je.getJournalNumber();
+                boolean belongsToOrder = jn != null
+                        && (jn.equals(orderJournalNumber) || jn.startsWith(paymentJournalPrefix));
+                if (belongsToOrder
+                        && je.getStatus() == JournalEntry.Status.POSTED
+                        && !Boolean.TRUE.equals(je.getReversed())) {
                     journalEntryService.reverseEntry(je.getId());
                 }
             }
