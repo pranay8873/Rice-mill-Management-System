@@ -1,4 +1,5 @@
-export type RoleName = 'ADMIN' | 'MANAGER' | 'ACCOUNTANT' | 'OPERATOR';
+export type RoleName = 'ADMIN' | 'MANAGER' | 'ACCOUNTANT' | 'OPERATOR' | 'FARMER';
+export type StaffRole = 'MANAGER' | 'ACCOUNTANT' | 'OPERATOR';
 
 export interface Role {
   id: number;
@@ -15,8 +16,10 @@ export interface UserProfile {
   id: number;
   username: string;
   email: string;
+  phoneNumber?: string | null;
   fullName: string | null;
   isActive: boolean;
+  mustChangePassword?: boolean;
   createdAt: string;
   updatedAt: string;
   passwordChangedAt: string | null;
@@ -34,9 +37,18 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
+export interface CreateStaffPayload {
+  fullName: string;
+  username: string;
+  email: string;
+  phoneNumber: string;
+  role: StaffRole;
+  temporaryPassword: string;
+}
+
 export function extractRoleNames(user: UserProfile | null): RoleName[] {
   if (!user || !Array.isArray(user.roles)) return [];
-  const validRoles: RoleName[] = ['ADMIN', 'MANAGER', 'ACCOUNTANT', 'OPERATOR'];
+  const validRoles: RoleName[] = ['ADMIN', 'MANAGER', 'ACCOUNTANT', 'OPERATOR', 'FARMER'];
   const normalized: RoleName[] = [];
 
   for (const role of user.roles) {

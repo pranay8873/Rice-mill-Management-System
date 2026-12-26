@@ -61,7 +61,7 @@ export const NAVIGATION_ITEMS: NavItemConfig[] = [
     section: 'operations',
     allowedRoles: ALL_ROLES,
     apiBasePath: '/api/v1/farmers',
-    phaseStatus: 'planned',
+    phaseStatus: 'live',
     description: 'Farmer directory, contact profiles, and procurement linkage.',
     permissionsSummary: 'Read: All roles · Write: Admin, Manager, Operator',
   },
@@ -157,9 +157,9 @@ export const NAVIGATION_ITEMS: NavItemConfig[] = [
     section: 'administration',
     allowedRoles: ADMIN_ONLY,
     apiBasePath: '/api/v1/users',
-    phaseStatus: 'planned',
-    description: 'Manage system accounts, role assignments, and password resets.',
-    permissionsSummary: 'Access: Admin only',
+    phaseStatus: 'live',
+    description: 'Provision staff accounts, reset temporary passwords, and deactivate access.',
+    permissionsSummary: 'Access: Admin only (creates MANAGER, ACCOUNTANT, OPERATOR accounts)',
   },
 ];
 

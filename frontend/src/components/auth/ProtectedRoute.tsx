@@ -14,6 +14,7 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) {
   const {
+    user,
     isAuthenticated,
     isInitializing,
     initError,
@@ -68,7 +69,14 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  if (user?.mustChangePassword && location.pathname !== '/force-password-change') {
+    return <Navigate to="/force-password-change" replace />;
+  }
+
   if (allowedRoles && allowedRoles.length > 0 && !hasAnyRole(allowedRoles)) {
+    if (user && !allowedRoles.includes('FARMER') && user.roles.some((r) => r.name === 'FARMER')) {
+      return <Navigate to="/farmer/dashboard" replace />;
+    }
     return <Navigate to="/unauthorized" replace />;
   }
 

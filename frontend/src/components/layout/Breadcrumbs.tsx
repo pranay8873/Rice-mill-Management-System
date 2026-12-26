@@ -19,9 +19,12 @@ export function Breadcrumbs() {
 
   const crumbs = segments.map((segment, index) => {
     const path = '/' + segments.slice(0, index + 1).join('/');
+    const prev = index > 0 ? segments[index - 1] : null;
+    const dynamicLabel =
+      prev === 'farmers' && /^\d+$/.test(segment) ? 'Farmer Profile' : formatSegmentLabel(segment);
     return {
       path,
-      label: ROUTE_LABELS[path] ?? formatSegmentLabel(segment),
+      label: ROUTE_LABELS[path] ?? dynamicLabel,
       isLast: index === segments.length - 1,
     };
   });

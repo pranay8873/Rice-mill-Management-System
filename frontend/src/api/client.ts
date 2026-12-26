@@ -46,6 +46,9 @@ const AUTH_PATHS_NO_REFRESH = [
   API_ENDPOINTS.auth.login,
   API_ENDPOINTS.auth.refresh,
   API_ENDPOINTS.auth.logout,
+  API_ENDPOINTS.farmerAuth.requestOtp,
+  API_ENDPOINTS.farmerAuth.verifyOtp,
+  API_ENDPOINTS.farmers.publicRegister,
   `${env.apiPrefix}/auth/bootstrap-admin`,
 ];
 

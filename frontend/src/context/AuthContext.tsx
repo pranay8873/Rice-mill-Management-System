@@ -14,6 +14,7 @@ import {
   logoutRequest,
   refreshTokenRequest,
 } from '../api/authApi';
+import { verifyFarmerOtp } from '../api/farmerPortalApi';
 import { registerSessionExpiredHandler } from '../api/client';
 import { normalizeApiError } from '../lib/errors';
 import { clearAccessToken, getAccessToken } from '../lib/tokenStore';
@@ -40,6 +41,7 @@ interface AuthContextValue {
   retryInitialization: () => void;
   dismissInitError: () => void;
   login: (credentials: LoginCredentials) => Promise<UserProfile>;
+  loginWithFarmerOtp: (phoneNumber: string, otp: string) => Promise<UserProfile>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<UserProfile>;
   hasRole: (role: RoleName) => boolean;
@@ -156,6 +158,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return profile;
   }, []);
 
+  const loginWithFarmerOtp = useCallback(
+    async (phoneNumber: string, otp: string): Promise<UserProfile> => {
+      setSessionExpiredNotice(false);
+      setInitError(null);
+      await verifyFarmerOtp(phoneNumber, otp);
+      const profile = await fetchCurrentUser();
+      setUser(profile);
+      return profile;
+    },
+    [],
+  );
+
   const logout = useCallback(async (): Promise<void> => {
     try {
       await logoutRequest();
@@ -196,6 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retryInitialization,
       dismissInitError,
       login,
+      loginWithFarmerOtp,
       logout,
       refreshProfile,
       hasRole,
@@ -212,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retryInitialization,
       dismissInitError,
       login,
+      loginWithFarmerOtp,
       logout,
       refreshProfile,
       hasRole,

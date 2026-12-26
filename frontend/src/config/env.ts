@@ -29,4 +29,32 @@ export const API_ENDPOINTS = {
     accounting: `${env.apiPrefix}/dashboard/accounting`,
     recentActivities: `${env.apiPrefix}/dashboard/recent-activities`,
   },
+  farmers: {
+    base: `${env.apiPrefix}/farmers`,
+    active: `${env.apiPrefix}/farmers/active`,
+    search: `${env.apiPrefix}/farmers/search`,
+    publicRegister: `${env.apiPrefix}/public/farmers/register`,
+    byId: (id: number | string) => `${env.apiPrefix}/farmers/${id}`,
+    deactivate: (id: number | string) => `${env.apiPrefix}/farmers/${id}/deactivate`,
+    activate: (id: number | string) => `${env.apiPrefix}/farmers/${id}/activate`,
+  },
+  farmerAuth: {
+    requestOtp: `${env.apiPrefix}/auth/farmer/request-otp`,
+    verifyOtp: `${env.apiPrefix}/auth/farmer/verify-otp`,
+  },
+  farmerPortal: {
+    profile: `${env.apiPrefix}/farmer-portal/profile`,
+    overview: `${env.apiPrefix}/farmer-portal/overview`,
+    procurements: `${env.apiPrefix}/farmer-portal/procurements`,
+    millingBatches: `${env.apiPrefix}/farmer-portal/milling-batches`,
+    payments: `${env.apiPrefix}/farmer-portal/payments`,
+  },
+  users: {
+    base: `${env.apiPrefix}/users`,
+    byId: (id: number | string) => `${env.apiPrefix}/users/${id}`,
+    deactivate: (id: number | string) => `${env.apiPrefix}/users/${id}/deactivate`,
+    activate: (id: number | string) => `${env.apiPrefix}/users/${id}/activate`,
+    resetPassword: (id: number | string) => `${env.apiPrefix}/users/${id}/reset-password`,
+    role: (id: number | string) => `${env.apiPrefix}/users/${id}/role`,
+  },
 } as const;
