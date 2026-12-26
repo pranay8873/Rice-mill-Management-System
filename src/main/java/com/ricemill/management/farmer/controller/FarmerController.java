@@ -72,6 +72,18 @@ public class FarmerController {
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Farmer deactivated successfully", farmer));
     }
 
+    @PatchMapping("/{id}/activate")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
+    public ResponseEntity<ApiResponse<FarmerResponseDTO>> activateFarmer(@PathVariable Long id) {
+        try {
+            FarmerResponseDTO farmer = farmerService.activateFarmer(id);
+            return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Farmer reactivated successfully", farmer));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.failure(HttpStatus.CONFLICT, ex.getMessage(), null));
+        }
+    }
+
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<List<FarmerResponseDTO>>> searchFarmers(@RequestParam String name) {
         List<FarmerResponseDTO> farmers = farmerService.searchFarmersByName(name);

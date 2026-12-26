@@ -21,6 +21,8 @@ public interface FarmerService {
 
     FarmerResponseDTO deactivateFarmer(Long id);
 
+    FarmerResponseDTO activateFarmer(Long id);
+
     List<FarmerResponseDTO> searchFarmersByName(String name);
 
     List<FarmerResponseDTO> getActiveFarmers();

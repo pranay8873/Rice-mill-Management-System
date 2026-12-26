@@ -12,6 +12,8 @@ public interface FarmerRepository extends JpaRepository<Farmer, Long> {
 
     Optional<Farmer> findByFarmerCode(String farmerCode);
 
+    Optional<Farmer> findByPhoneNumber(String phoneNumber);
+
     Optional<Farmer> findTopByOrderByIdDesc();
 
     boolean existsByFarmerCode(String farmerCode);

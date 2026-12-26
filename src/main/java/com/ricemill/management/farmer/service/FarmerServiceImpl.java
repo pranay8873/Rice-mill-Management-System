@@ -77,6 +77,18 @@ public class FarmerServiceImpl implements FarmerService {
     }
 
     @Override
+    @Transactional
+    public FarmerResponseDTO activateFarmer(Long id) {
+        Farmer farmer = findFarmerById(id);
+        if (Boolean.TRUE.equals(farmer.getActive())) {
+            throw new IllegalStateException("Farmer is already active");
+        }
+        farmer.setActive(true);
+
+        return farmerMapper.toResponse(farmerRepository.saveAndFlush(farmer));
+    }
+
+    @Override
     public List<FarmerResponseDTO> searchFarmersByName(String name) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Search name must not be blank");
