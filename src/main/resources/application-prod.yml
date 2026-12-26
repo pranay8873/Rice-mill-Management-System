@@ -39,8 +39,22 @@ app:
       password: ${ADMIN_PASSWORD:}
       email: ${ADMIN_EMAIL:admin@ricemill.local}
     admin-setup-key: ${ADMIN_SETUP_KEY:}
+    legacy-admin-recovery:
+      enabled: ${RECOVER_LEGACY_ADMIN:false}
+      full-name: ${LEGACY_ADMIN_FULL_NAME:}
+      username: ${LEGACY_ADMIN_USERNAME:}
+      email: ${LEGACY_ADMIN_EMAIL:}
+      phone-number: ${LEGACY_ADMIN_PHONE:}
+      password: ${LEGACY_ADMIN_PASSWORD:}
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  otp:
+    hmac-secret: ${OTP_HMAC_SECRET:${app.security.jwt.secret}}
+    sms:
+      enabled: ${OTP_SMS_ENABLED:false}
+      provider-url: ${OTP_SMS_PROVIDER_URL:}
+      api-key: ${OTP_SMS_API_KEY:}
+      sender-id: ${OTP_SMS_SENDER_ID:RICEMILL}
 
 logging:
   level:

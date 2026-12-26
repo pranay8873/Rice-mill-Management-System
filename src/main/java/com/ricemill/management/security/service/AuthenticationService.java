@@ -37,12 +37,21 @@ public class AuthenticationService {
             throw new BadCredentialsException("Current password is incorrect");
         }
 
+        if (newPassword == null || newPassword.length() < 8 || newPassword.length() > 128) {
+            throw new IllegalArgumentException("New password must be between 8 and 128 characters");
+        }
+
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("New password must be different from your current password");
+        }
+
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(false);
         user.setTokenVersion(user.getTokenVersion() + 1);
         user.setPasswordChangedAt(java.time.LocalDateTime.now());
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
 
         // Revoke all existing refresh tokens
-        refreshTokenRepository.revokeAllForUser(user);
+        refreshTokenRepository.revokeAllForUserById(user.getId());
     }
 }

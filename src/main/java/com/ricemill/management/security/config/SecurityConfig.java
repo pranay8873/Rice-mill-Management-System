@@ -70,14 +70,38 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
-                .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/auth/bootstrap-admin").permitAll()
+                .requestMatchers(
+                        "/api/v1/auth/login",
+                        "/api/v1/auth/refresh",
+                        "/api/v1/auth/logout",
+                        "/api/v1/auth/bootstrap-admin",
+                        "/api/v1/auth/farmer/request-otp",
+                        "/api/v1/auth/farmer/verify-otp"
+                ).permitAll()
+                // Public farmer registration only (POST creates a Farmer record; never a User login)
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/public/farmers/register").permitAll()
+                // Farmer portal - FARMER role only (ownership enforced server-side)
+                .requestMatchers("/api/v1/farmer-portal/**").hasRole("FARMER")
                 // User management - ADMIN only
                 .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
+                // Staff business modules - explicitly exclude FARMER role
+                .requestMatchers(
+                        "/api/v1/dashboard/**",
+                        "/api/v1/farmers/**",
+                        "/api/v1/procurements/**",
+                        "/api/v1/milling-batches/**",
+                        "/api/v1/inventory/**",
+                        "/api/v1/customers/**",
+                        "/api/v1/sales/**",
+                        "/api/v1/accounting/**",
+                        "/api/v1/reports/**"
+                ).hasAnyRole("ADMIN", "MANAGER", "ACCOUNTANT", "OPERATOR")
                 // All other endpoints require authentication
                 .anyRequest().authenticated()
             )
             .authenticationProvider(authenticationProvider())
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(new com.ricemill.management.security.service.PasswordChangeRequiredFilter(), JwtAuthenticationFilter.class);
 
         return http.build();
     }

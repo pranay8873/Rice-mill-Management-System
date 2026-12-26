@@ -242,7 +242,6 @@ public class AuthController {
         }
         UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
         User user = principal.getUser();
-        user.setPasswordHash(null);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "User profile retrieved", user));
     }
 
@@ -257,7 +256,12 @@ public class AuthController {
                     .body(ApiResponse.failure(HttpStatus.UNAUTHORIZED, "Not authenticated", null));
         }
         UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
-        authenticationService.changePassword(principal.getUsername(), currentPassword, newPassword);
+        try {
+            authenticationService.changePassword(principal.getUsername(), currentPassword, newPassword);
+        } catch (org.springframework.security.authentication.BadCredentialsException ex) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.failure(HttpStatus.BAD_REQUEST, ex.getMessage(), null));
+        }
 
         return ResponseEntity.ok()
                 .body(ApiResponse.success(HttpStatus.OK, "Password changed successfully", null));

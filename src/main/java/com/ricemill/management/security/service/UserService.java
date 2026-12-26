@@ -1,5 +1,7 @@
 package com.ricemill.management.security.service;
 
+import com.ricemill.management.common.exception.ResourceNotFoundException;
+import com.ricemill.management.security.dto.CreateStaffRequest;
 import com.ricemill.management.security.entity.Role;
 import com.ricemill.management.security.entity.User;
 import com.ricemill.management.security.enums.RoleName;
@@ -10,12 +12,21 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 public class UserService {
+
+    public static final Set<RoleName> ALLOWED_STAFF_ROLES = EnumSet.of(
+            RoleName.MANAGER,
+            RoleName.ACCOUNTANT,
+            RoleName.OPERATOR
+    );
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -27,6 +38,49 @@ public class UserService {
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenRepository = refreshTokenRepository;
+    }
+
+    /**
+     * ADMIN-only staff account creation. Strictly allows MANAGER, ACCOUNTANT, or OPERATOR only
+     * and forces password change on first login ({@code mustChangePassword = true}).
+     */
+    @Transactional
+    public User createStaffUser(CreateStaffRequest request) {
+        RoleName requestedRole = request.getRole();
+        if (requestedRole == null || !ALLOWED_STAFF_ROLES.contains(requestedRole)) {
+            throw new IllegalArgumentException(
+                    "Invalid staff role. Allowed roles are: MANAGER, ACCOUNTANT, OPERATOR");
+        }
+
+        String fullName = request.getFullName().trim().replaceAll("\\s+", " ");
+        String username = request.getUsername().trim();
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        String phoneNumber = request.getPhoneNumber().trim().replaceAll("[\\s-]+", "");
+
+        if (userRepository.findByUsername(username).isPresent()) {
+            throw new DuplicateUserFieldException("username", "Username is already taken");
+        }
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new DuplicateUserFieldException("email", "Email address is already registered");
+        }
+        if (userRepository.findByPhoneNumber(phoneNumber).isPresent()) {
+            throw new DuplicateUserFieldException("phoneNumber", "Phone number is already registered");
+        }
+
+        Role role = roleRepository.findByName(requestedRole)
+                .orElseThrow(() -> new IllegalArgumentException("Role not found: " + requestedRole));
+
+        User user = new User();
+        user.setFullName(fullName);
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setPhoneNumber(phoneNumber);
+        user.setPasswordHash(passwordEncoder.encode(request.getTemporaryPassword()));
+        user.setIsActive(true);
+        user.setMustChangePassword(true);
+        user.setRoles(new HashSet<>(Set.of(role)));
+
+        return userRepository.save(user);
     }
 
     @Transactional
@@ -100,9 +154,35 @@ public class UserService {
             }
         }
         user.setIsActive(false);
-        // Revoke all refresh tokens
-        refreshTokenRepository.revokeAllForUser(user);
-        return userRepository.save(user);
+        // Flush user update before clearing persistence context via bulk token revoke
+        User saved = userRepository.saveAndFlush(user);
+        refreshTokenRepository.revokeAllForUserById(user.getId());
+        return saved;
+    }
+
+    /**
+     * ADMIN-only reactivation of a deactivated user account.
+     * Preserves existing roles, passwordHash, and mustChangePassword flag.
+     * Increments tokenVersion and ensures all refresh tokens stay revoked so
+     * pre-deactivation tokens can never be reused.
+     */
+    @Transactional
+    public User activateUser(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> ResourceNotFoundException.of("User", "id", id));
+
+        if (Boolean.TRUE.equals(user.getIsActive())) {
+            throw new IllegalStateException("User account is already active");
+        }
+
+        user.setIsActive(true);
+        long currentVersion = user.getTokenVersion() != null ? user.getTokenVersion() : 0L;
+        user.setTokenVersion(currentVersion + 1L);
+
+        // Flush activation before clearing persistence context via bulk token revoke
+        User saved = userRepository.saveAndFlush(user);
+        refreshTokenRepository.revokeAllForUserById(user.getId());
+        return saved;
     }
 
     @Transactional
@@ -138,13 +218,18 @@ public class UserService {
 
     @Transactional
     public User resetPassword(Long id, String newPassword) {
+        if (newPassword == null || newPassword.length() < 8 || newPassword.length() > 128) {
+            throw new IllegalArgumentException("Temporary password must be between 8 and 128 characters");
+        }
         User user = getUserById(id);
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(true);
         user.setTokenVersion(user.getTokenVersion() + 1);
         user.setPasswordChangedAt(java.time.LocalDateTime.now());
-        // Revoke all refresh tokens
-        refreshTokenRepository.revokeAllForUser(user);
-        return userRepository.save(user);
+        // Flush user update before clearing persistence context via bulk token revoke
+        User saved = userRepository.saveAndFlush(user);
+        refreshTokenRepository.revokeAllForUserById(user.getId());
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -152,5 +237,18 @@ public class UserService {
         return userRepository.findAll().stream()
                 .filter(u -> u.getIsActive() && u.getRoles().stream().anyMatch(r -> r.getName() == RoleName.ADMIN))
                 .count();
+    }
+
+    public static class DuplicateUserFieldException extends RuntimeException {
+        private final String field;
+
+        public DuplicateUserFieldException(String field, String message) {
+            super(message);
+            this.field = field;
+        }
+
+        public String getField() {
+            return field;
+        }
     }
 }
