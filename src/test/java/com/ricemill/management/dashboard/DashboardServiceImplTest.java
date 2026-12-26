@@ -73,7 +73,7 @@ class DashboardServiceImplTest {
     @Test
     void getOverview_withNullDates_returnsAllRecords() {
         // Given
-        when(farmerRepositoryMock.findByActiveTrue()).thenReturn(Collections.emptyList());
+        when(farmerRepositoryMock.findAll()).thenReturn(Collections.emptyList());
         when(procurementRepositoryMock.findByActiveTrue()).thenReturn(Collections.emptyList());
         when(salesOrderRepositoryMock.findByActiveTrue()).thenReturn(Collections.emptyList());
         when(inventoryItemRepositoryMock.findByActiveTrue()).thenReturn(Collections.emptyList());
@@ -92,21 +92,28 @@ class DashboardServiceImplTest {
     void getOverview_withValidDates_filtersRecords() {
         // Given
         LocalDate testDate = LocalDate.of(2026, 1, 15);
-        Farmer farmer = new Farmer();
-        farmer.setId(1L);
-        farmer.setFarmerCode("FRM001");
-        farmer.setFullName("Test Farmer");
-        farmer.setCreatedAt(testDate.atStartOfDay());
-        farmer.setActive(true);
+        Farmer activeFarmer = new Farmer();
+        activeFarmer.setId(1L);
+        activeFarmer.setFarmerCode("FRM001");
+        activeFarmer.setFullName("Test Farmer");
+        activeFarmer.setCreatedAt(testDate.atStartOfDay());
+        activeFarmer.setActive(true);
 
-        when(farmerRepositoryMock.findByActiveTrue()).thenReturn(Collections.singletonList(farmer));
+        Farmer inactiveFarmer = new Farmer();
+        inactiveFarmer.setId(2L);
+        inactiveFarmer.setFarmerCode("FRM002");
+        inactiveFarmer.setFullName("Inactive Farmer");
+        inactiveFarmer.setCreatedAt(testDate.atStartOfDay());
+        inactiveFarmer.setActive(false);
+
+        when(farmerRepositoryMock.findAll()).thenReturn(Arrays.asList(activeFarmer, inactiveFarmer));
 
         // When
         DashboardOverviewDTO result = dashboardService.getOverview("2026-01-01", "2026-01-31");
 
         // Then
         assertNotNull(result);
-        assertEquals(1L, result.getTotalFarmers());
+        assertEquals(2L, result.getTotalFarmers());
         assertEquals(1L, result.getActiveFarmers());
     }
 
@@ -370,5 +377,116 @@ class DashboardServiceImplTest {
         assertNotNull(result);
         assertEquals(1, result.size());
         assertEquals("Farmer-1", result.get(0).getActivityId());
+    }
+
+    @Test
+    void getSalesStats_excludesDraftAndCancelledFromRevenueButKeepsStatusSummary() {
+        LocalDate testDate = LocalDate.of(2026, 7, 15);
+        Customer customer = new Customer();
+        customer.setId(1L);
+        customer.setCustomerCode("CUST-001");
+        customer.setCustomerName("Test Customer");
+
+        SalesOrder confirmed = new SalesOrder();
+        confirmed.setId(1L);
+        confirmed.setOrderNumber("SO001");
+        confirmed.setOrderDate(testDate);
+        confirmed.setTotalAmount(BigDecimal.valueOf(1000));
+        confirmed.setPaidAmount(BigDecimal.valueOf(600));
+        confirmed.setCustomer(customer);
+        confirmed.setOrderStatus(com.ricemill.management.sales.enums.SalesOrderStatus.CONFIRMED);
+        confirmed.setActive(true);
+
+        SalesOrder draft = new SalesOrder();
+        draft.setId(2L);
+        draft.setOrderNumber("SO002");
+        draft.setOrderDate(testDate);
+        draft.setTotalAmount(BigDecimal.valueOf(5000));
+        draft.setPaidAmount(BigDecimal.ZERO);
+        draft.setCustomer(customer);
+        draft.setOrderStatus(com.ricemill.management.sales.enums.SalesOrderStatus.DRAFT);
+        draft.setActive(true);
+
+        SalesOrder cancelled = new SalesOrder();
+        cancelled.setId(3L);
+        cancelled.setOrderNumber("SO003");
+        cancelled.setOrderDate(testDate);
+        cancelled.setTotalAmount(BigDecimal.valueOf(2500));
+        cancelled.setPaidAmount(BigDecimal.ZERO);
+        cancelled.setCustomer(customer);
+        cancelled.setOrderStatus(com.ricemill.management.sales.enums.SalesOrderStatus.CANCELLED);
+        cancelled.setActive(true);
+
+        when(salesOrderRepositoryMock.findByActiveTrue()).thenReturn(Arrays.asList(confirmed, draft, cancelled));
+
+        DashboardSalesDTO result = dashboardService.getSalesStats("2026-07-01", "2026-07-31");
+
+        assertEquals(1L, result.getTotalSalesCount());
+        assertEquals(BigDecimal.valueOf(1000), result.getTotalSalesAmount());
+        assertEquals(BigDecimal.valueOf(600), result.getTotalAmountReceived());
+        assertEquals(BigDecimal.valueOf(400), result.getTotalOutstandingPayments());
+        assertTrue(result.getStatusSummary().contains("CONFIRMED(1)"));
+        assertTrue(result.getStatusSummary().contains("DRAFT(1)"));
+        assertTrue(result.getStatusSummary().contains("CANCELLED(1)"));
+    }
+
+    @Test
+    void getOverview_excludesDraftAndCancelledSales() {
+        LocalDate testDate = LocalDate.of(2026, 7, 15);
+        Customer customer1 = new Customer();
+        customer1.setId(1L);
+        Customer customer2 = new Customer();
+        customer2.setId(2L);
+
+        SalesOrder completed = new SalesOrder();
+        completed.setCustomer(customer1);
+        completed.setOrderDate(testDate);
+        completed.setOrderStatus(com.ricemill.management.sales.enums.SalesOrderStatus.COMPLETED);
+        completed.setTotalAmount(BigDecimal.valueOf(1200));
+
+        SalesOrder draft = new SalesOrder();
+        draft.setCustomer(customer2);
+        draft.setOrderDate(testDate);
+        draft.setOrderStatus(com.ricemill.management.sales.enums.SalesOrderStatus.DRAFT);
+        draft.setTotalAmount(BigDecimal.valueOf(9000));
+
+        when(farmerRepositoryMock.findAll()).thenReturn(Collections.emptyList());
+        when(procurementRepositoryMock.findByActiveTrue()).thenReturn(Collections.emptyList());
+        when(salesOrderRepositoryMock.findByActiveTrue()).thenReturn(Arrays.asList(completed, draft));
+        when(inventoryItemRepositoryMock.findByActiveTrue()).thenReturn(Collections.emptyList());
+        when(millingBatchRepositoryMock.findByActiveTrue()).thenReturn(Collections.emptyList());
+
+        DashboardOverviewDTO result = dashboardService.getOverview("2026-07-01", "2026-07-31");
+
+        assertEquals(1L, result.getTotalCustomers());
+        assertEquals(1L, result.getTotalSales());
+        assertEquals(BigDecimal.valueOf(1200), result.getTotalSalesRevenue());
+    }
+
+    @Test
+    void getRecentActivities_handlesNullActivityDatesWithoutNpe() {
+        Farmer withDate = new Farmer();
+        withDate.setId(1L);
+        withDate.setFarmerCode("FRM001");
+        withDate.setFullName("Dated Farmer");
+        withDate.setCreatedAt(LocalDateTime.of(2026, 9, 1, 10, 0));
+        withDate.setActive(true);
+
+        Farmer withoutDate = new Farmer();
+        withoutDate.setId(2L);
+        withoutDate.setFarmerCode("FRM002");
+        withoutDate.setFullName("Undated Farmer");
+        withoutDate.setCreatedAt(null);
+        withoutDate.setActive(true);
+
+        when(farmerRepositoryMock.findByActiveTrue()).thenReturn(Arrays.asList(withoutDate, withDate));
+        when(procurementRepositoryMock.findByActiveTrue()).thenReturn(Collections.emptyList());
+        when(salesOrderRepositoryMock.findByActiveTrue()).thenReturn(Collections.emptyList());
+
+        List<DashboardRecentActivityDTO> result = dashboardService.getRecentActivities(null, null);
+
+        assertEquals(2, result.size());
+        assertEquals("Farmer-1", result.get(0).getActivityId());
+        assertEquals("Farmer-2", result.get(1).getActivityId());
     }
 }
