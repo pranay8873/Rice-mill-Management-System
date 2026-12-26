@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   User,
 } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert } from '../components/ui/Alert';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
@@ -20,6 +20,7 @@ import { formatDuration } from '../lib/format';
 
 interface LocationState {
   from?: { pathname?: string };
+  username?: string;
 }
 
 export default function LoginPage() {
@@ -27,9 +28,10 @@ export default function LoginPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTarget = (location.state as LocationState | null)?.from?.pathname || '/dashboard';
+  const locationState = location.state as LocationState | null;
+  const redirectTarget = locationState?.from?.pathname || '/dashboard';
 
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(locationState?.username ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -274,6 +276,25 @@ export default function LoginPage() {
                   </Button>
                 </div>
               </form>
+
+              <div className="border-t border-line pt-4 text-center space-y-1.5">
+                <p className="text-xs text-ink-secondary">
+                  Registered farmer?{' '}
+                  <Link
+                    to="/farmer/login"
+                    className="font-semibold text-brand hover:underline"
+                  >
+                    Farmer OTP Login
+                  </Link>
+                  {' · '}
+                  <Link
+                    to="/farmer-registration"
+                    className="font-semibold text-brand hover:underline"
+                  >
+                    Register as a Farmer
+                  </Link>
+                </p>
+              </div>
             </div>
           </div>
 

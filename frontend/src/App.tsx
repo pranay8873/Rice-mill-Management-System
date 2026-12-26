@@ -11,7 +11,14 @@ import { ToastProvider } from './context/ToastContext';
 
 // Route-level code splitting for faster initial load
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const FarmerLoginPage = lazy(() => import('./pages/FarmerLoginPage'));
+const FarmerDashboardPage = lazy(() => import('./pages/FarmerDashboardPage'));
+const PublicFarmerRegisterPage = lazy(() => import('./pages/PublicFarmerRegisterPage'));
+const ForcePasswordChangePage = lazy(() => import('./pages/ForcePasswordChangePage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const FarmersPage = lazy(() => import('./pages/FarmersPage'));
+const FarmerDetailPage = lazy(() => import('./pages/FarmerDetailPage'));
+const UsersPage = lazy(() => import('./pages/UsersPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const ModulePlaceholderPage = lazy(() => import('./pages/ModulePlaceholderPage'));
 const UnauthorizedPage = lazy(() => import('./pages/UnauthorizedPage'));
@@ -36,15 +43,47 @@ export default function App() {
                   }
                 />
 
+                <Route path="/farmer-registration" element={<PublicFarmerRegisterPage />} />
+
+                <Route
+                  path="/farmer/login"
+                  element={
+                    <PublicOnlyRoute>
+                      <FarmerLoginPage />
+                    </PublicOnlyRoute>
+                  }
+                />
+
+                <Route
+                  path="/farmer/dashboard"
+                  element={
+                    <ProtectedRoute allowedRoles={['FARMER']}>
+                      <FarmerDashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route path="/force-password-change" element={<ForcePasswordChangePage />} />
+
                 <Route
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'ACCOUNTANT', 'OPERATOR']}>
                       <AppLayout />
                     </ProtectedRoute>
                   }
                 >
                   <Route index element={<Navigate to="/dashboard" replace />} />
                   <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/farmers" element={<FarmersPage />} />
+                  <Route path="/farmers/:id" element={<FarmerDetailPage />} />
+                  <Route
+                    path="/users"
+                    element={
+                      <ProtectedRoute allowedRoles={['ADMIN']}>
+                        <UsersPage />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/unauthorized" element={<UnauthorizedPage />} />
 

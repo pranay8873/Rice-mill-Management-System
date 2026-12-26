@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2, KeyRound, Mail, RefreshCw, ShieldCheck, UserCheck } from 'lucide-react';
+import { CheckCircle2, KeyRound, Mail, Phone, RefreshCw, ShieldCheck, UserCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { changePasswordRequest } from '../api/authApi';
 import { Alert } from '../components/ui/Alert';
@@ -148,6 +148,15 @@ export default function ProfilePage() {
                   Email
                 </span>
                 <span className="truncate font-medium text-ink">{user?.email || '—'}</span>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <span className="inline-flex items-center gap-2 text-ink-secondary">
+                  <Phone className="h-4 w-4 text-ink-muted" />
+                  Phone
+                </span>
+                <span className="tabular-nums font-medium text-ink">
+                  {user?.phoneNumber || 'Not set'}
+                </span>
               </div>
               <div className="flex items-center justify-between gap-4 py-3">
                 <span className="inline-flex items-center gap-2 text-ink-secondary">
