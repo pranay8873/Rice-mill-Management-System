@@ -38,6 +38,31 @@ export const API_ENDPOINTS = {
     deactivate: (id: number | string) => `${env.apiPrefix}/farmers/${id}/deactivate`,
     activate: (id: number | string) => `${env.apiPrefix}/farmers/${id}/activate`,
   },
+  procurements: {
+    base: `${env.apiPrefix}/procurements`,
+    byId: (id: number | string) => `${env.apiPrefix}/procurements/${id}`,
+    deactivate: (id: number | string) => `${env.apiPrefix}/procurements/${id}/deactivate`,
+    byFarmer: (farmerId: number | string) => `${env.apiPrefix}/procurements/farmer/${farmerId}`,
+    farmerSummary: (farmerId: number | string) =>
+      `${env.apiPrefix}/procurements/farmer/${farmerId}/summary`,
+    dateRange: `${env.apiPrefix}/procurements/date-range`,
+    search: `${env.apiPrefix}/procurements/search`,
+  },
+  milling: {
+    base: `${env.apiPrefix}/milling-batches`,
+    byId: (id: number | string) => `${env.apiPrefix}/milling-batches/${id}`,
+    deactivate: (id: number | string) => `${env.apiPrefix}/milling-batches/${id}/deactivate`,
+    byFarmer: (farmerId: number | string) => `${env.apiPrefix}/milling-batches/farmer/${farmerId}`,
+    farmerSummary: (farmerId: number | string) =>
+      `${env.apiPrefix}/milling-batches/farmer/${farmerId}/summary`,
+    byProcurement: (procurementId: number | string) =>
+      `${env.apiPrefix}/milling-batches/procurement/${procurementId}`,
+    dateRange: `${env.apiPrefix}/milling-batches/date-range`,
+    search: `${env.apiPrefix}/milling-batches/search`,
+    postToInventory: (id: number | string) =>
+      `${env.apiPrefix}/inventory/milling-batches/${id}/post`,
+  },
+  inventoryItemsReadOnly: `${env.apiPrefix}/inventory/items`,
   farmerAuth: {
     requestOtp: `${env.apiPrefix}/auth/farmer/request-otp`,
     verifyOtp: `${env.apiPrefix}/auth/farmer/verify-otp`,

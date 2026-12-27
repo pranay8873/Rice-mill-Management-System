@@ -18,6 +18,10 @@ const ForcePasswordChangePage = lazy(() => import('./pages/ForcePasswordChangePa
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const FarmersPage = lazy(() => import('./pages/FarmersPage'));
 const FarmerDetailPage = lazy(() => import('./pages/FarmerDetailPage'));
+const ProcurementsPage = lazy(() => import('./pages/ProcurementsPage'));
+const ProcurementDetailPage = lazy(() => import('./pages/ProcurementDetailPage'));
+const MillingPage = lazy(() => import('./pages/MillingPage'));
+const MillingDetailPage = lazy(() => import('./pages/MillingDetailPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const ModulePlaceholderPage = lazy(() => import('./pages/ModulePlaceholderPage'));
@@ -76,6 +80,10 @@ export default function App() {
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/farmers" element={<FarmersPage />} />
                   <Route path="/farmers/:id" element={<FarmerDetailPage />} />
+                  <Route path="/procurements" element={<ProcurementsPage />} />
+                  <Route path="/procurements/:id" element={<ProcurementDetailPage />} />
+                  <Route path="/milling" element={<MillingPage />} />
+                  <Route path="/milling/:id" element={<MillingDetailPage />} />
                   <Route
                     path="/users"
                     element={

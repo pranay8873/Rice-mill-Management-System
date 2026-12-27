@@ -21,7 +21,13 @@ export function Breadcrumbs() {
     const path = '/' + segments.slice(0, index + 1).join('/');
     const prev = index > 0 ? segments[index - 1] : null;
     const dynamicLabel =
-      prev === 'farmers' && /^\d+$/.test(segment) ? 'Farmer Profile' : formatSegmentLabel(segment);
+      prev === 'farmers' && /^\d+$/.test(segment)
+        ? 'Farmer Profile'
+        : prev === 'procurements' && /^\d+$/.test(segment)
+          ? 'Procurement Details'
+          : prev === 'milling' && /^\d+$/.test(segment)
+            ? 'Batch Details'
+            : formatSegmentLabel(segment);
     return {
       path,
       label: ROUTE_LABELS[path] ?? dynamicLabel,
