@@ -5,6 +5,7 @@ param(
     [string]$EnvironmentFile = "postman/globals/Ricemill project.postman_environment.json",
     [string]$CollectionFile = "postman/globals/Ricemill project.postman_collection.json",
     [string]$ReportDir = "postman/reports",
+    [string]$Folder = "",
     [switch]$GenerateJUnit
 )
 
@@ -41,13 +42,23 @@ if (-not $envPassword) { $envPassword = $env:RICEMILL_PASS }
 $timestamp = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
 $cliReport = Join-Path $ReportDir "newman-cli-$timestamp.txt"
 
-# 4. Build Newman arguments
+# 4. Safety check: remind operator that write tests must target isolated ricemill_test only
+if ($Folder -eq "Workflow Audit (E2E)") {
+    Write-Host "WARNING: Running destructive/write workflow audit folder. Ensure backend runs with SPRING_PROFILES_ACTIVE=test against ricemill_test ONLY." -ForegroundColor Yellow
+}
+
+# 5. Build Newman arguments
 $newmanArgs = @(
     "run", $CollectionFile,
     "-e", $EnvironmentFile,
     "--reporters", "cli",
     "--reporter-cli-export", $cliReport
 )
+
+if ($Folder) {
+    $newmanArgs += "--folder"
+    $newmanArgs += $Folder
+}
 
 # Inject credentials from environment variables without printing them
 if ($envUsername) {
