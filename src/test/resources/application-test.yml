@@ -23,6 +23,11 @@ spring:
       write-dates-as-timestamps: false
 
 app:
+  accounting:
+    # Keep unit/integration tests isolated so tests that intentionally assert
+    # missing control accounts (e.g. AR-001/AP-001) or seed custom accounts pass.
+    # Enabled by default in all runtime profiles (default, prod, mysql/newman test).
+    seed-core-accounts: false
   security:
     cookie:
       secure: false

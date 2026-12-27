@@ -18,6 +18,15 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     Optional<Account> findByAccountCode(String accountCode);
 
+    /**
+     * Counts accounts whose code matches the given value after trimming whitespace.
+     * Used by CoreAccountSeeder to detect accounts that exist under a code with
+     * leading/trailing spaces so we never insert a duplicate with a differently
+     * formatted code.
+     */
+    @Query("SELECT COUNT(a) FROM Account a WHERE TRIM(a.accountCode) = TRIM(:code)")
+    long countByAccountCodeTrimmed(@Param("code") String accountCode);
+
     List<Account> findByAccountCodeContainingOrAccountNameContaining(String code, String name);
 
     List<Account> findByIsActiveTrueOrderByAccountCodeAsc();
