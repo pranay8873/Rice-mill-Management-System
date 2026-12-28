@@ -27,7 +27,17 @@ export function Breadcrumbs() {
           ? 'Procurement Details'
           : prev === 'milling' && /^\d+$/.test(segment)
             ? 'Batch Details'
-            : formatSegmentLabel(segment);
+            : prev === 'inventory' && /^\d+$/.test(segment)
+              ? 'Item Details'
+              : prev === 'customers' && /^\d+$/.test(segment)
+                ? 'Customer Details'
+                : prev === 'sales' && /^\d+$/.test(segment)
+                  ? 'Order Details'
+                  : prev === 'accounts' && /^\d+$/.test(segment)
+                    ? 'Account Ledger'
+                    : prev === 'journal-entries' && /^\d+$/.test(segment)
+                      ? 'Journal Entry'
+                      : formatSegmentLabel(segment);
     return {
       path,
       label: ROUTE_LABELS[path] ?? dynamicLabel,

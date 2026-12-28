@@ -22,6 +22,15 @@ const ProcurementsPage = lazy(() => import('./pages/ProcurementsPage'));
 const ProcurementDetailPage = lazy(() => import('./pages/ProcurementDetailPage'));
 const MillingPage = lazy(() => import('./pages/MillingPage'));
 const MillingDetailPage = lazy(() => import('./pages/MillingDetailPage'));
+const InventoryPage = lazy(() => import('./pages/InventoryPage'));
+const InventoryDetailPage = lazy(() => import('./pages/InventoryDetailPage'));
+const CustomersPage = lazy(() => import('./pages/CustomersPage'));
+const CustomerDetailPage = lazy(() => import('./pages/CustomerDetailPage'));
+const SalesPage = lazy(() => import('./pages/SalesPage'));
+const SalesDetailPage = lazy(() => import('./pages/SalesDetailPage'));
+const AccountingPage = lazy(() => import('./pages/AccountingPage'));
+const AccountDetailPage = lazy(() => import('./pages/AccountDetailPage'));
+const JournalEntryDetailPage = lazy(() => import('./pages/JournalEntryDetailPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const ModulePlaceholderPage = lazy(() => import('./pages/ModulePlaceholderPage'));
@@ -84,6 +93,36 @@ export default function App() {
                   <Route path="/procurements/:id" element={<ProcurementDetailPage />} />
                   <Route path="/milling" element={<MillingPage />} />
                   <Route path="/milling/:id" element={<MillingDetailPage />} />
+                  <Route path="/inventory" element={<InventoryPage />} />
+                  <Route path="/inventory/:id" element={<InventoryDetailPage />} />
+                  <Route path="/customers" element={<CustomersPage />} />
+                  <Route path="/customers/:id" element={<CustomerDetailPage />} />
+                  <Route path="/sales" element={<SalesPage />} />
+                  <Route path="/sales/:id" element={<SalesDetailPage />} />
+                  <Route
+                    path="/accounting"
+                    element={
+                      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'ACCOUNTANT']}>
+                        <AccountingPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/accounting/accounts/:id"
+                    element={
+                      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'ACCOUNTANT']}>
+                        <AccountDetailPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/accounting/journal-entries/:id"
+                    element={
+                      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'ACCOUNTANT']}>
+                        <JournalEntryDetailPage />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route
                     path="/users"
                     element={
