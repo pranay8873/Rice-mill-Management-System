@@ -69,6 +69,7 @@ public class InventoryReportServiceImpl implements InventoryReportService {
                         item.getItemCode(),
                         item.getItemName(),
                         item.getCategory(),
+                        item.getOwnershipType(),
                         item.getUnitOfMeasurement(),
                         item.getCurrentStock(),
                         item.getMinimumStockLevel(),

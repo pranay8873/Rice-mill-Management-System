@@ -2,6 +2,7 @@ package com.ricemill.management.inventory.dto.response;
 
 import com.ricemill.management.inventory.enums.InventoryCategory;
 import com.ricemill.management.inventory.enums.UnitOfMeasurement;
+import com.ricemill.management.milling.enums.OwnershipType;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -27,6 +28,7 @@ public class InventoryItemResponseDTO {
     private String itemCode;
     private String itemName;
     private InventoryCategory category;
+    private OwnershipType ownershipType;
     private UnitOfMeasurement unitOfMeasurement;
     private BigDecimal currentStock;
     private BigDecimal minimumStockLevel;

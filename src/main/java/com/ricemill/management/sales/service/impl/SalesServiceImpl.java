@@ -94,10 +94,15 @@ public class SalesServiceImpl implements SalesService {
             InventoryItem item = inventoryItemRepository.findByIdAndActiveTrue(itemDto.getInventoryItemId())
                     .orElseThrow(() -> ResourceNotFoundException.of(ITEM_RESOURCE, "id", itemDto.getInventoryItemId()));
 
-            if (item.getOwnershipType() == null || !item.getOwnershipType().equals(OwnershipType.MILL_OWNED)) {
+            OwnershipType resolvedOwnership = item.getOwnershipType();
+            if (resolvedOwnership == null) {
+                // Legacy rows may have a null ownership type; the entity default is MILL_OWNED.
+                resolvedOwnership = OwnershipType.MILL_OWNED;
+            }
+            if (!resolvedOwnership.equals(OwnershipType.MILL_OWNED)) {
                 throw new IllegalArgumentException(
-                        "Inventory item '%s' is %s and cannot be sold through the sales module".formatted(
-                                item.getItemCode(), item.getOwnershipType()));
+                        "Inventory item '%s' is %s and cannot be sold through the sales module"
+                                .formatted(item.getItemCode(), resolvedOwnership));
             }
         }
 
@@ -324,11 +329,16 @@ public class SalesServiceImpl implements SalesService {
             InventoryItem lockedItem = inventoryItemRepository.findByIdAndActiveTrueForUpdate(inventoryItem.getId())
                     .orElseThrow(() -> ResourceNotFoundException.of(ITEM_RESOURCE, "id", inventoryItem.getId()));
 
-            // Verify ownership is MILL_OWNED
-            if (lockedItem.getOwnershipType() == null || !lockedItem.getOwnershipType().equals(OwnershipType.MILL_OWNED)) {
+            // Verify ownership is MILL_OWNED (legacy null rows default to MILL_OWNED).
+            OwnershipType lockedOwnership = lockedItem.getOwnershipType();
+            if (lockedOwnership == null) {
+                lockedOwnership = OwnershipType.MILL_OWNED;
+                lockedItem.setOwnershipType(lockedOwnership);
+            }
+            if (!lockedOwnership.equals(OwnershipType.MILL_OWNED)) {
                 throw new IllegalArgumentException(
-                        "Inventory item '%s' is %s and cannot be sold through the sales module".formatted(
-                                lockedItem.getItemCode(), lockedItem.getOwnershipType()));
+                        "Inventory item '%s' is %s and cannot be sold through the sales module"
+                                .formatted(lockedItem.getItemCode(), lockedOwnership));
             }
 
             // Check available stock after acquiring the lock

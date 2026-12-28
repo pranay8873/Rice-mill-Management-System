@@ -28,6 +28,10 @@ app:
     # missing control accounts (e.g. AR-001/AP-001) or seed custom accounts pass.
     # Enabled by default in all runtime profiles (default, prod, mysql/newman test).
     seed-core-accounts: false
+  inventory:
+    # Keep unit/integration tests isolated so fixture item codes/ids stay predictable.
+    # Enabled by default in all runtime profiles (default, prod, mysql/newman test).
+    seed-core-items: false
   security:
     cookie:
       secure: false

@@ -80,6 +80,11 @@ class SalesIntegrationTest {
     }
 
     private long createItem(String name, String category, BigDecimal unitCost, BigDecimal openingStock) throws Exception {
+        return createItem(name, category, unitCost, openingStock, null);
+    }
+
+    private long createItem(String name, String category, BigDecimal unitCost, BigDecimal openingStock,
+                            String ownershipType) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("itemName", name);
         body.put("category", category);
@@ -90,12 +95,32 @@ class SalesIntegrationTest {
         if (openingStock != null) {
             body.put("openingStock", openingStock);
         }
+        if (ownershipType != null) {
+            body.put("ownershipType", ownershipType);
+        }
         String response = mockMvc.perform(post("/api/v1/inventory/items")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response).path("data").path("id").asLong();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions postOrder(long customerId, long itemId,
+                                                                        BigDecimal quantity, BigDecimal unitPrice) throws Exception {
+        Map<String, Object> itemBody = new HashMap<>();
+        itemBody.put("inventoryItemId", itemId);
+        itemBody.put("quantity", quantity);
+        itemBody.put("unitPrice", unitPrice);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("customerId", customerId);
+        body.put("orderDate", "2026-03-01");
+        body.put("items", java.util.List.of(itemBody));
+
+        return mockMvc.perform(post("/api/v1/sales/orders")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
     }
 
     private long createOrder(long customerId, long itemId, BigDecimal quantity, BigDecimal unitPrice) throws Exception {
@@ -182,6 +207,71 @@ class SalesIntegrationTest {
         // Should succeed because default ownership is MILL_OWNED
         mockMvc.perform(patch("/api/v1/sales/orders/{id}/confirm", orderId))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void sellingEligibleMillOwnedItemSucceeds() throws Exception {
+        long customerId = createCustomer("Test Customer", "9876543210", new BigDecimal("100000"));
+        long itemId = createItem("Head Rice", "HEAD_RICE", new BigDecimal("25.00"), new BigDecimal("1000"));
+
+        // Inventory response exposes ownershipType as MILL_OWNED
+        mockMvc.perform(get("/api/v1/inventory/items/{id}", itemId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ownershipType").value("MILL_OWNED"));
+
+        long orderId = createOrder(customerId, itemId, new BigDecimal("10"), new BigDecimal("30.00"));
+        mockMvc.perform(patch("/api/v1/sales/orders/{id}/confirm", orderId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stockDeducted").value(true));
+
+        mockMvc.perform(get("/api/v1/inventory/items/{id}/stock", itemId))
+                .andExpect(jsonPath("$.data.currentStock").value(990.000));
+    }
+
+    @Test
+    void sellingFarmerOwnedItemIsRejected() throws Exception {
+        long customerId = createCustomer("Test Customer", "9876543210", new BigDecimal("100000"));
+        long itemId = createItem("Farmer Rice", "HEAD_RICE", new BigDecimal("25.00"), new BigDecimal("1000"), "FARMER_OWNED");
+
+        postOrder(customerId, itemId, new BigDecimal("10"), new BigDecimal("30.00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("FARMER_OWNED")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("cannot be sold")));
+    }
+
+    @Test
+    void missingInventoryItemIsRejected() throws Exception {
+        long customerId = createCustomer("Test Customer", "9876543210", new BigDecimal("100000"));
+
+        postOrder(customerId, 999999L, new BigDecimal("10"), new BigDecimal("30.00"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void inactiveInventoryItemIsRejected() throws Exception {
+        long customerId = createCustomer("Test Customer", "9876543210", new BigDecimal("100000"));
+        long itemId = createItem("Head Rice", "HEAD_RICE", new BigDecimal("25.00"), new BigDecimal("1000"));
+
+        mockMvc.perform(patch("/api/v1/inventory/items/{id}/deactivate", itemId))
+                .andExpect(status().isOk());
+
+        postOrder(customerId, itemId, new BigDecimal("10"), new BigDecimal("30.00"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void insufficientStockIsRejectedOnConfirm() throws Exception {
+        long customerId = createCustomer("Test Customer", "9876543210", new BigDecimal("100000"));
+        long itemId = createItem("Head Rice", "HEAD_RICE", new BigDecimal("25.00"), new BigDecimal("50"));
+
+        long orderId = createOrder(customerId, itemId, new BigDecimal("100"), new BigDecimal("30.00"));
+
+        mockMvc.perform(patch("/api/v1/sales/orders/{id}/confirm", orderId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Insufficient stock")));
+
+        mockMvc.perform(get("/api/v1/inventory/items/{id}/stock", itemId))
+                .andExpect(jsonPath("$.data.currentStock").value(50.000));
     }
 
     @Test

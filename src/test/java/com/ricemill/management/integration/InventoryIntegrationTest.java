@@ -61,6 +61,24 @@ class InventoryIntegrationTest {
     }
 
     @Test
+    void ownershipTypeIsExposedInInventoryResponses() throws Exception {
+        long millOwnedId = createItemWithOwnership("Head Rice", "HEAD_RICE", 10.0, 5000.0, 25.0, 100.0, "MILL_OWNED");
+        long farmerOwnedId = createItemWithOwnership("Farmer Rice", "HEAD_RICE", 10.0, 5000.0, 25.0, 100.0, "FARMER_OWNED");
+
+        mockMvc.perform(get("/api/v1/inventory/items/{id}", millOwnedId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ownershipType").value("MILL_OWNED"));
+
+        mockMvc.perform(get("/api/v1/inventory/items/{id}", farmerOwnedId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ownershipType").value("FARMER_OWNED"));
+
+        mockMvc.perform(get("/api/v1/inventory/items"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+    }
+
+    @Test
     void millingOutputIsPostedToTheFourProductItems() throws Exception {
         long batchId = createMilledBatch();
 
@@ -302,6 +320,27 @@ class InventoryIntegrationTest {
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString());
+    }
+
+    private long createItemWithOwnership(String name, String category, double minimum, double maximum,
+                                        double unitCost, Double openingStock, String ownershipType) throws Exception {
+        Map<String, Object> body = new HashMap<>();
+        body.put("itemName", name);
+        body.put("category", category);
+        body.put("unitOfMeasurement", "GUNNY_BAGS".equals(category) ? "BAG" : "KG");
+        body.put("minimumStockLevel", minimum);
+        body.put("maximumStockLevel", maximum);
+        body.put("unitCost", unitCost);
+        if (openingStock != null) {
+            body.put("openingStock", openingStock);
+        }
+        body.put("ownershipType", ownershipType);
+        String response = mockMvc.perform(post("/api/v1/inventory/items")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idOf(response);
     }
 
     private long createItem(String name, String category, double minimum, double maximum,

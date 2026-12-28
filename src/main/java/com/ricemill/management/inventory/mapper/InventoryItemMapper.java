@@ -3,6 +3,7 @@ package com.ricemill.management.inventory.mapper;
 import com.ricemill.management.inventory.dto.request.InventoryItemRequestDTO;
 import com.ricemill.management.inventory.dto.response.InventoryItemResponseDTO;
 import com.ricemill.management.inventory.entity.InventoryItem;
+import com.ricemill.management.milling.enums.OwnershipType;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Component;
@@ -79,6 +80,12 @@ public class InventoryItemMapper {
 
         response.setStockValue(stock.multiply(unitCost).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP));
         response.setLowStock(stock.compareTo(minimum) <= 0);
+        // Never expose a null ownership type to clients: the entity default is MILL_OWNED.
+        OwnershipType ownership = item.getOwnershipType();
+        if (ownership == null) {
+            ownership = OwnershipType.MILL_OWNED;
+        }
+        response.setOwnershipType(ownership);
         return response;
     }
 
