@@ -168,7 +168,7 @@ export function Sidebar({
     <>
       {/* Desktop persistent sidebar */}
       <aside
-        className={`hidden shrink-0 border-r border-sidebar-border transition-[width] duration-200 ease-out lg:block ${
+        className={`hidden shrink-0 border-r border-sidebar-border transition-[width] duration-200 ease-out lg:block print:hidden ${
           collapsed ? 'w-[72px]' : 'w-[252px]'
         }`}
       >

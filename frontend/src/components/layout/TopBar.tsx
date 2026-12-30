@@ -65,7 +65,7 @@ export function TopBar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const initials = getInitials(user?.fullName, user?.username ?? 'U');
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-line bg-white/92 px-4 backdrop-blur-md sm:px-6">
+    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-line bg-white/92 px-4 backdrop-blur-md sm:px-6 print:hidden">
       {/* Left: mobile menu button + breadcrumbs */}
       <div className="flex min-w-0 items-center gap-3">
         <button

@@ -145,9 +145,9 @@ export const NAVIGATION_ITEMS: NavItemConfig[] = [
     section: 'finance',
     allowedRoles: ALL_ROLES,
     apiBasePath: '/api/v1/reports',
-    phaseStatus: 'planned',
-    description: 'Milling, procurement, inventory, sales, and financial reports.',
-    permissionsSummary: 'Access: All roles (per backend endpoint permissions)',
+    phaseStatus: 'live',
+    description: 'Milling, procurement, inventory, sales, farmer, and provisional financial reports.',
+    permissionsSummary: 'Access: All roles (Accounting reports restricted to Admin, Manager, Accountant)',
   },
   {
     id: 'users',

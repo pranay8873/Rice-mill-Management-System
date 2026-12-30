@@ -31,6 +31,7 @@ const SalesDetailPage = lazy(() => import('./pages/SalesDetailPage'));
 const AccountingPage = lazy(() => import('./pages/AccountingPage'));
 const AccountDetailPage = lazy(() => import('./pages/AccountDetailPage'));
 const JournalEntryDetailPage = lazy(() => import('./pages/JournalEntryDetailPage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const ModulePlaceholderPage = lazy(() => import('./pages/ModulePlaceholderPage'));
@@ -123,6 +124,7 @@ export default function App() {
                       </ProtectedRoute>
                     }
                   />
+                  <Route path="/reports" element={<ReportsPage />} />
                   <Route
                     path="/users"
                     element={

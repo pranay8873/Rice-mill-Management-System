@@ -26,13 +26,13 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
 
-        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6 lg:px-8">
-          <div className="mx-auto w-full max-w-[1400px]">
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6 lg:px-8 print:px-0 print:py-0">
+          <div className="mx-auto w-full max-w-[1400px] print:max-w-none">
             <Outlet />
           </div>
         </main>
 
-        <footer className="border-t border-line bg-surface-subtle px-4 py-3 text-[11px] text-ink-muted sm:px-6 lg:px-8">
+        <footer className="border-t border-line bg-surface-subtle px-4 py-3 text-[11px] text-ink-muted sm:px-6 lg:px-8 print:hidden">
           <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center justify-between gap-2">
             <span>RiceMill ERP · Rice Mill Management System</span>
             <span className="font-mono text-[10px]">API v1 · Secure Session</span>
