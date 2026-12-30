@@ -77,10 +77,19 @@ export const API_ENDPOINTS = {
     transactions: (id: number | string) => `${env.apiPrefix}/inventory/items/${id}/transactions`,
   },
   reports: {
+    millingSummary: (batchId: number | string) =>
+      `${env.apiPrefix}/reports/milling/summary/${batchId}`,
+    millingProduction: `${env.apiPrefix}/reports/milling/production`,
+    millingBatchWise: `${env.apiPrefix}/reports/milling/batch-wise`,
+    farmerProcurementSummary: (farmerId: number | string) =>
+      `${env.apiPrefix}/reports/farmer-procurement/summary/${farmerId}`,
+    farmerProcurementByDateRange: `${env.apiPrefix}/reports/farmer-procurement/by-date-range`,
     inventorySummary: `${env.apiPrefix}/reports/inventory/summary`,
     inventoryLowStock: `${env.apiPrefix}/reports/inventory/low-stock`,
     salesSummary: `${env.apiPrefix}/reports/sales/summary`,
     salesSummaryByDate: `${env.apiPrefix}/reports/sales/summary-by-date`,
+    salesOutstanding: `${env.apiPrefix}/reports/sales/outstanding`,
+    salesPaymentStatus: `${env.apiPrefix}/reports/sales/payment-status`,
     accountingProfitLoss: `${env.apiPrefix}/reports/accounting/profit-loss`,
     accountingCashFlow: `${env.apiPrefix}/reports/accounting/cash-flow`,
     accountingTrialBalance: `${env.apiPrefix}/reports/accounting/trial-balance`,
