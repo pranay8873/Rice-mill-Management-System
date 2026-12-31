@@ -1,10 +1,10 @@
 package com.ricemill.management.procurement.service.report.impl;
 
+import com.ricemill.management.common.exception.ResourceNotFoundException;
 import com.ricemill.management.farmer.entity.Farmer;
 import com.ricemill.management.farmer.repository.FarmerRepository;
 import com.ricemill.management.procurement.dto.report.FarmerProcurementReportDTO;
 import com.ricemill.management.procurement.entity.Procurement;
-import com.ricemill.management.procurement.enums.PaymentStatus;
 import com.ricemill.management.procurement.repository.ProcurementRepository;
 import com.ricemill.management.procurement.service.report.FarmerProcurementReportService;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,20 +34,15 @@ public class FarmerProcurementReportServiceImpl implements FarmerProcurementRepo
     @Override
     public FarmerProcurementReportDTO getFarmerProcurementSummary(Long farmerId) {
         Farmer farmer = farmerRepository.findById(farmerId)
-                .orElseThrow(() -> new RuntimeException("Farmer not found with id: " + farmerId));
+                .orElseThrow(() -> ResourceNotFoundException.of("Farmer", "id", farmerId));
 
-        BigDecimal totalNetWeight = procurementRepository.sumNetWeightByFarmerId(farmerId);
-        BigDecimal totalAmount = procurementRepository.sumTotalAmountByFarmerId(farmerId);
-        BigDecimal totalPaidAmount = procurementRepository.sumPaidAmountByFarmerId(farmerId);
+        BigDecimal totalNetWeight = defaultZero(procurementRepository.sumNetWeightByFarmerId(farmerId));
+        BigDecimal totalAmount = defaultZero(procurementRepository.sumTotalAmountByFarmerId(farmerId));
+        BigDecimal totalPaidAmount = defaultZero(procurementRepository.sumPaidAmountByFarmerId(farmerId));
         long procurementCount = procurementRepository.countByFarmerIdAndActiveTrue(farmerId);
 
-        String paymentStatus = "UNPAID";
         BigDecimal balance = totalAmount.subtract(totalPaidAmount);
-        if (balance.compareTo(ZERO) <= 0) {
-            paymentStatus = "PAID";
-        } else if (totalPaidAmount.compareTo(ZERO) > 0) {
-            paymentStatus = "PARTIALLY_PAID";
-        }
+        String paymentStatus = derivePaymentStatus(procurementCount, totalPaidAmount, balance);
 
         return new FarmerProcurementReportDTO(
                 farmerId,
@@ -61,19 +58,40 @@ public class FarmerProcurementReportServiceImpl implements FarmerProcurementRepo
 
     @Override
     public List<FarmerProcurementReportDTO> getProcurementsByDateRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("Start date and end date must not be null");
+        }
+        if (startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("Start date must not be after end date");
+        }
+
         List<Procurement> procurements = procurementRepository.findByProcurementDateBetweenAndActiveTrue(startDate, endDate);
-        return procurements.stream()
-                .map(p -> {
-                    Farmer f = p.getFarmer();
+        Map<Long, FarmerAggregate> aggregated = new LinkedHashMap<>();
+
+        for (Procurement p : procurements) {
+            Farmer f = p.getFarmer();
+            FarmerAggregate acc = aggregated.computeIfAbsent(
+                    f.getId(),
+                    id -> new FarmerAggregate(id, f.getFullName()));
+            acc.procurementCount++;
+            acc.totalNetWeight = acc.totalNetWeight.add(defaultZero(p.getNetWeight()));
+            acc.totalAmount = acc.totalAmount.add(defaultZero(p.getTotalAmount()));
+            acc.totalPaidAmount = acc.totalPaidAmount.add(defaultZero(p.getPaidAmount()));
+        }
+
+        return aggregated.values().stream()
+                .map(acc -> {
+                    BigDecimal balance = acc.totalAmount.subtract(acc.totalPaidAmount);
+                    String status = derivePaymentStatus(acc.procurementCount, acc.totalPaidAmount, balance);
                     return new FarmerProcurementReportDTO(
-                            f.getId(),
-                            f.getFullName(),
-                            1,
-                            p.getNetWeight().setScale(WEIGHT_SCALE, RoundingMode.HALF_UP),
-                            p.getTotalAmount().setScale(AMOUNT_SCALE, RoundingMode.HALF_UP),
-                            p.getPaidAmount().setScale(AMOUNT_SCALE, RoundingMode.HALF_UP),
-                            p.getBalanceAmount().setScale(AMOUNT_SCALE, RoundingMode.HALF_UP),
-                            p.getPaymentStatus().name()
+                            acc.farmerId,
+                            acc.farmerName,
+                            acc.procurementCount,
+                            acc.totalNetWeight.setScale(WEIGHT_SCALE, RoundingMode.HALF_UP),
+                            acc.totalAmount.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP),
+                            acc.totalPaidAmount.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP),
+                            balance.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP),
+                            status
                     );
                 })
                 .collect(Collectors.toList());
@@ -85,5 +103,36 @@ public class FarmerProcurementReportServiceImpl implements FarmerProcurementRepo
         return farmers.stream()
                 .map(f -> getFarmerProcurementSummary(f.getId()))
                 .collect(Collectors.toList());
+    }
+
+    private BigDecimal defaultZero(BigDecimal value) {
+        return value != null ? value : ZERO;
+    }
+
+    private String derivePaymentStatus(long procurementCount, BigDecimal totalPaidAmount, BigDecimal balance) {
+        if (procurementCount == 0) {
+            return "NO_TRANSACTIONS";
+        }
+        if (balance.compareTo(ZERO) <= 0) {
+            return "PAID";
+        }
+        if (totalPaidAmount.compareTo(ZERO) > 0) {
+            return "PARTIALLY_PAID";
+        }
+        return "UNPAID";
+    }
+
+    private static final class FarmerAggregate {
+        private final Long farmerId;
+        private final String farmerName;
+        private long procurementCount;
+        private BigDecimal totalNetWeight = ZERO;
+        private BigDecimal totalAmount = ZERO;
+        private BigDecimal totalPaidAmount = ZERO;
+
+        private FarmerAggregate(Long farmerId, String farmerName) {
+            this.farmerId = farmerId;
+            this.farmerName = farmerName;
+        }
     }
 }
