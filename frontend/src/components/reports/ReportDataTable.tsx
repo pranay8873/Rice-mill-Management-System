@@ -90,7 +90,7 @@ export function ReportDataTable<T>({
   const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageStart = (safePage - 1) * pageSize;
-  const visibleRows = sortedRows.slice(pageStart, pageStart + pageSize);
+  const pageEnd = pageStart + pageSize;
 
   function handleSort(key: string) {
     setPage(1);
@@ -220,29 +220,34 @@ export function ReportDataTable<T>({
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {visibleRows.map((row, idx) => (
-                <tr
-                  key={rowKey(row, pageStart + idx)}
-                  className="transition-colors hover:bg-surface-subtle/80 print:break-inside-avoid"
-                >
-                  {columns.map((col) => {
-                    const alignClass =
-                      col.align === 'right'
-                        ? 'text-right'
-                        : col.align === 'center'
-                          ? 'text-center'
-                          : 'text-left';
-                    return (
-                      <td
-                        key={col.key}
-                        className={`px-4 py-3 text-ink sm:px-5 ${alignClass} ${col.className ?? ''}`}
-                      >
-                        {col.render(row)}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+              {sortedRows.map((row, idx) => {
+                const isOnCurrentPage = idx >= pageStart && idx < pageEnd;
+                return (
+                  <tr
+                    key={rowKey(row, idx)}
+                    className={`transition-colors hover:bg-surface-subtle/80 print:break-inside-avoid ${
+                      isOnCurrentPage ? '' : 'hidden print:table-row'
+                    }`}
+                  >
+                    {columns.map((col) => {
+                      const alignClass =
+                        col.align === 'right'
+                          ? 'text-right'
+                          : col.align === 'center'
+                            ? 'text-center'
+                            : 'text-left';
+                      return (
+                        <td
+                          key={col.key}
+                          className={`px-4 py-3 text-ink sm:px-5 ${alignClass} ${col.className ?? ''}`}
+                        >
+                          {col.render(row)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
             {footer && (
               <tfoot className="border-t-2 border-line bg-surface-subtle text-xs font-semibold text-ink">

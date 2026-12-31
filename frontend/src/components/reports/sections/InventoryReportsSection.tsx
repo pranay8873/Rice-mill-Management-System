@@ -469,7 +469,7 @@ export function InventoryReportsSection({
       </div>
 
       {/* Current Stock Table */}
-      <Card className="print:break-inside-avoid print:shadow-none">
+      <Card className="print:shadow-none">
         <CardHeader
           title="Current Stock & Valuation Detail"
           subtitle="*stockValue is derived by the backend mapper (currentStock × unitCost) per active item."
@@ -504,7 +504,7 @@ export function InventoryReportsSection({
       />
 
       {/* Inventory Movement Table (per-item fallback with explicit caveat) */}
-      <Card className="print:break-inside-avoid print:shadow-none">
+      <Card className="print:shadow-none">
         <CardHeader
           title="Inventory Movement History"
           subtitle="Retrieved via per-item GET /api/v1/inventory/items/{id}/transactions because backend InventoryReportServiceImpl.getInventoryMovementsByDateRange() is currently a placeholder stub returning an empty list."

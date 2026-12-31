@@ -431,7 +431,7 @@ export function MillingReportsSection({
       )}
 
       {/* Batch-wise Production Table */}
-      <Card className="print:break-inside-avoid print:shadow-none">
+      <Card className="print:shadow-none">
         <CardHeader
           title="Batch-wise Production Report"
           subtitle="Source: GET /api/v1/reports/milling/batch-wise"

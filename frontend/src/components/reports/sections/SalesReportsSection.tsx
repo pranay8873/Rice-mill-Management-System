@@ -381,7 +381,7 @@ export function SalesReportsSection({
       </div>
 
       {/* Outstanding Customer Payments */}
-      <Card className="print:break-inside-avoid print:shadow-none">
+      <Card className="print:shadow-none">
         <CardHeader
           title="Outstanding Customer Payments"
           subtitle="Source: GET /api/v1/reports/sales/outstanding (all active orders with outstandingAmount > 0)"
@@ -412,7 +412,7 @@ export function SalesReportsSection({
       </Card>
 
       {/* Order Payment Status Report */}
-      <Card className="print:break-inside-avoid print:shadow-none">
+      <Card className="print:shadow-none">
         <CardHeader
           title="All Active Orders — Payment Status"
           subtitle="Source: GET /api/v1/reports/sales/payment-status"
