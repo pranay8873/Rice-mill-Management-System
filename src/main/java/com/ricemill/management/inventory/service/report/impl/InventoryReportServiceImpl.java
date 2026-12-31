@@ -4,7 +4,7 @@ import com.ricemill.management.inventory.dto.response.InventoryItemResponseDTO;
 import com.ricemill.management.inventory.dto.report.InventorySummaryDTO;
 import com.ricemill.management.inventory.dto.report.InventoryMovementDTO;
 import com.ricemill.management.inventory.entity.InventoryItem;
-import com.ricemill.management.inventory.enums.InventoryCategory;
+import com.ricemill.management.inventory.mapper.InventoryItemMapper;
 import com.ricemill.management.inventory.repository.InventoryItemRepository;
 import com.ricemill.management.inventory.service.report.InventoryReportService;
 import lombok.RequiredArgsConstructor;
@@ -26,10 +26,12 @@ public class InventoryReportServiceImpl implements InventoryReportService {
     private static final int AMOUNT_SCALE = 2;
 
     private final InventoryItemRepository inventoryItemRepository;
+    private final InventoryItemMapper inventoryItemMapper;
 
     @Override
     public InventorySummaryDTO getInventorySummary() {
-        long totalItems = inventoryItemRepository.findByActiveTrue().size();
+        List<InventoryItem> items = inventoryItemRepository.findByActiveTrue();
+        long totalItems = items.size();
         long lowStockItemsCount = inventoryItemRepository.findLowStockItems().size();
 
         // Calculate total stock value using unit cost * current stock
@@ -37,9 +39,8 @@ public class InventoryReportServiceImpl implements InventoryReportService {
         BigDecimal totalMinimumStock = BigDecimal.ZERO;
         BigDecimal totalMaximumStock = BigDecimal.ZERO;
 
-        List<InventoryItem> items = inventoryItemRepository.findByActiveTrue();
         for (InventoryItem item : items) {
-            if (item.getUnitCost() != null) {
+            if (item.getUnitCost() != null && item.getCurrentStock() != null) {
                 BigDecimal itemValue = item.getUnitCost().multiply(item.getCurrentStock())
                         .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
                 totalStockValue = totalStockValue.add(itemValue);
@@ -64,22 +65,7 @@ public class InventoryReportServiceImpl implements InventoryReportService {
     @Override
     public List<InventoryItemResponseDTO> getLowStockItems() {
         return inventoryItemRepository.findLowStockItems().stream()
-                .map(item -> new InventoryItemResponseDTO(
-                        item.getId(),
-                        item.getItemCode(),
-                        item.getItemName(),
-                        item.getCategory(),
-                        item.getOwnershipType(),
-                        item.getUnitOfMeasurement(),
-                        item.getCurrentStock(),
-                        item.getMinimumStockLevel(),
-                        item.getMaximumStockLevel(),
-                        item.getUnitCost(),
-                        BigDecimal.ZERO,
-                        item.getMinimumStockLevel() != null && item.getCurrentStock().compareTo(item.getMinimumStockLevel()) <= 0,
-                        item.getActive(),
-                        item.getCreatedAt(),
-                        item.getUpdatedAt()))
+                .map(inventoryItemMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
