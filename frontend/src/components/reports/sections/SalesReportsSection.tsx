@@ -48,6 +48,7 @@ export function SalesReportsSection({
   const [summaryError, setSummaryError] = useState<string | null>(null);
 
   const [dashSales, setDashSales] = useState<DashboardSalesDTO | null>(null);
+  const [dashSalesError, setDashSalesError] = useState<string | null>(null);
 
   const [outstanding, setOutstanding] = useState<SalesOutstandingRow[]>([]);
   const [outstandingLoading, setOutstandingLoading] = useState(true);
@@ -68,6 +69,7 @@ export function SalesReportsSection({
 
     setSummaryLoading(true);
     setSummaryError(null);
+    setDashSalesError(null);
     setOutstandingLoading(true);
     setOutstandingError(null);
     setPaymentStatusLoading(true);
@@ -93,10 +95,15 @@ export function SalesReportsSection({
 
       getDashboardSales(dateRange, signal)
         .then((d) => {
-          if (!signal.aborted) setDashSales(d);
+          if (!signal.aborted) {
+            setDashSales(d);
+            setDashSalesError(null);
+          }
         })
-        .catch(() => {
-          if (!signal.aborted) setDashSales(null);
+        .catch((err) => {
+          if (axios.isCancel(err) || signal.aborted) return;
+          setDashSales(null);
+          setDashSalesError(normalizeApiError(err).message);
         }),
 
       getSalesOutstandingReport(signal)
@@ -284,7 +291,7 @@ export function SalesReportsSection({
           <ReportSummaryCard
             label="Total Sales Amount"
             value={formatCurrency(summary?.totalSalesAmount)}
-            subtext="Excludes cancelled orders (backend)"
+            subtext="Excludes draft & cancelled orders (backend)"
             icon={IndianRupee}
             accent="success"
             loading={summaryLoading}
@@ -358,9 +365,11 @@ export function SalesReportsSection({
           missingEndpoint="GET /api/v1/reports/sales/by-customer?startDate&endDate"
           reason="The backend does not expose a structured customer-wise sales aggregation report endpoint."
           relatedNote={
-            dashSales?.salesByCustomer
-              ? `Backend dashboard text summary: ${dashSales.salesByCustomer}`
-              : 'No customer-wise summary text was returned by /api/v1/dashboard/sales for this range.'
+            dashSalesError
+              ? `Could not load customer summary from /api/v1/dashboard/sales: ${dashSalesError}`
+              : dashSales?.salesByCustomer
+                ? `Backend dashboard text summary: ${dashSales.salesByCustomer}`
+                : 'No customer-wise summary text was returned by /api/v1/dashboard/sales for this range.'
           }
         />
         <ReportPlaceholderCard
@@ -408,6 +417,12 @@ export function SalesReportsSection({
           title="All Active Orders — Payment Status"
           subtitle="Source: GET /api/v1/reports/sales/payment-status"
         />
+        <div className="border-b border-line px-5 py-3">
+          <Alert variant="info" title="Backend scope note">
+            This endpoint does not filter by date range and returns all active orders (including
+            draft and cancelled orders).
+          </Alert>
+        </div>
         <ReportDataTable
           rows={paymentStatus}
           columns={paymentStatusColumns}

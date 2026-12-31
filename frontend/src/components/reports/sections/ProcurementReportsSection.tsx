@@ -380,7 +380,7 @@ export function ProcurementReportsSection({
       <Card className="print:break-inside-avoid print:shadow-none">
         <CardHeader
           title="Farmer Procurement Report (Date Range)"
-          subtitle="GET /api/v1/reports/farmer-procurement/by-date-range — returns one row per procurement lot (not aggregated per farmer)"
+          subtitle="GET /api/v1/reports/farmer-procurement/by-date-range — aggregated totals per farmer"
         />
         {!hasFullDateRange ? (
           <CardBody>

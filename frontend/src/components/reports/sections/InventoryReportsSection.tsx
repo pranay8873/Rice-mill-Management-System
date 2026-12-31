@@ -168,6 +168,14 @@ export function InventoryReportsSection({
     });
   }, [transactions, dateRange]);
 
+  const itemById = useMemo(() => {
+    const map = new Map<number, InventoryItem>();
+    for (const item of items) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [items]);
+
   const itemCountByCategory = useMemo(() => {
     const counts = new Map<string, number>();
     for (const item of items) {
@@ -296,7 +304,14 @@ export function InventoryReportsSection({
       header: 'Quantity',
       align: 'right',
       sortValue: (r) => r.quantity,
-      render: (r) => <span className="tabular-nums font-semibold">{formatCount(r.quantity)}</span>,
+      render: (r) => {
+        const unit = itemById.get(r.inventoryItemId)?.unitOfMeasurement;
+        return (
+          <span className="tabular-nums font-semibold">
+            {formatStockQuantity(r.quantity, unit)}
+          </span>
+        );
+      },
     },
     {
       key: 'unitCost',
@@ -353,7 +368,13 @@ export function InventoryReportsSection({
             value={formatCount(summary?.lowStockItemsCount)}
             subtext="Items at or below minimum threshold"
             icon={AlertTriangle}
-            accent={summary?.lowStockItemsCount ? 'danger' : 'success'}
+            accent={
+              summary?.lowStockItemsCount === null || summary?.lowStockItemsCount === undefined
+                ? 'brand'
+                : summary.lowStockItemsCount > 0
+                  ? 'danger'
+                  : 'success'
+            }
             loading={summaryLoading}
           />
           <ReportSummaryCard
@@ -409,29 +430,39 @@ export function InventoryReportsSection({
                 No active items are currently at or below their minimum stock threshold.
               </div>
             ) : (
-              <ul className="divide-y divide-line">
-                {lowStock.slice(0, 8).map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
-                    <div className="min-w-0">
-                      <Link
-                        to={`/inventory/${item.id}`}
-                        className="truncate font-semibold text-brand hover:underline"
-                      >
-                        {item.itemName}
-                      </Link>
-                      <p className="font-mono text-[10px] text-ink-muted">{item.itemCode}</p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="tabular-nums font-semibold text-danger">
-                        {formatStockQuantity(item.currentStock, item.unitOfMeasurement)}
-                      </p>
-                      <p className="tabular-nums text-[10px] text-ink-muted">
-                        Min: {formatStockQuantity(item.minimumStockLevel, item.unitOfMeasurement)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <div>
+                <ul className="divide-y divide-line">
+                  {lowStock.slice(0, 8).map((item) => (
+                    <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/inventory/${item.id}`}
+                          className="truncate font-semibold text-brand hover:underline"
+                        >
+                          {item.itemName}
+                        </Link>
+                        <p className="font-mono text-[10px] text-ink-muted">{item.itemCode}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="tabular-nums font-semibold text-danger">
+                          {formatStockQuantity(item.currentStock, item.unitOfMeasurement)}
+                        </p>
+                        <p className="tabular-nums text-[10px] text-ink-muted">
+                          Min: {formatStockQuantity(item.minimumStockLevel, item.unitOfMeasurement)}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {lowStock.length > 8 && (
+                  <p className="mt-3 border-t border-line pt-2.5 text-center text-[11px] text-ink-muted">
+                    Showing 8 of {formatCount(lowStock.length)} low-stock items ·{' '}
+                    <Link to="/inventory" className="font-semibold text-brand hover:underline">
+                      View all in Inventory
+                    </Link>
+                  </p>
+                )}
+              </div>
             )}
           </CardBody>
         </Card>

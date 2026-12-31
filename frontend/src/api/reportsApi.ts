@@ -138,7 +138,7 @@ export async function getFarmerProcurementSummaryReport(
 /**
  * GET /api/v1/reports/farmer-procurement/by-date-range?startDate=...&endDate=...
  * Both startDate and endDate are required by the backend controller.
- * Note: Returns one row per procurement record (not aggregated by farmer).
+ * Returns one aggregated summary row per farmer for active lots in the range.
  */
 export async function getFarmerProcurementsByDateRangeReport(
   startDate: string,

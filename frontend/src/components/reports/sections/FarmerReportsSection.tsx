@@ -18,6 +18,7 @@ import { PaymentStatusBadge } from '../../procurements/PaymentStatusBadge';
 import { Alert } from '../../ui/Alert';
 import { Card, CardBody, CardHeader } from '../../ui/Card';
 import { EmptyState, ErrorState } from '../../ui/States';
+import { useAuth } from '../../../context/AuthContext';
 import { normalizeApiError } from '../../../lib/errors';
 import {
   formatCount,
@@ -43,6 +44,9 @@ export function FarmerReportsSection({
   refreshTick,
   onLoadingChange,
 }: FarmerReportsSectionProps) {
+  const { hasAnyRole } = useAuth();
+  const canViewFinancePayables = hasAnyRole(['ADMIN', 'MANAGER', 'ACCOUNTANT']);
+
   const [farmers, setFarmers] = useState<Farmer[]>([]);
   const [farmersLoading, setFarmersLoading] = useState(true);
   const [farmersError, setFarmersError] = useState<string | null>(null);
@@ -71,10 +75,16 @@ export function FarmerReportsSection({
 
     setFarmersLoading(true);
     setFarmersError(null);
-    setPayablesLoading(true);
-    setPayablesError(null);
+    if (canViewFinancePayables) {
+      setPayablesLoading(true);
+      setPayablesError(null);
+    } else {
+      setTotalPayables(null);
+      setPayablesLoading(false);
+      setPayablesError(null);
+    }
 
-    await Promise.allSettled([
+    const tasks: Promise<unknown>[] = [
       getAllFarmers(signal)
         .then((list) => {
           if (!signal.aborted) {
@@ -88,22 +98,28 @@ export function FarmerReportsSection({
           setFarmersError(normalizeApiError(err).message);
           setFarmersLoading(false);
         }),
+    ];
 
-      getAccountsPayableReportNullSafe(signal)
-        .then((val) => {
-          if (!signal.aborted) {
-            setTotalPayables(val);
+    if (canViewFinancePayables) {
+      tasks.push(
+        getAccountsPayableReportNullSafe(signal)
+          .then((val) => {
+            if (!signal.aborted) {
+              setTotalPayables(val);
+              setPayablesLoading(false);
+            }
+          })
+          .catch((err) => {
+            if (axios.isCancel(err) || signal.aborted) return;
+            setTotalPayables(null);
+            setPayablesError(normalizeApiError(err).message);
             setPayablesLoading(false);
-          }
-        })
-        .catch((err) => {
-          if (axios.isCancel(err) || signal.aborted) return;
-          setTotalPayables(null);
-          setPayablesError(normalizeApiError(err).message);
-          setPayablesLoading(false);
-        }),
-    ]);
-  }, []);
+          }),
+      );
+    }
+
+    await Promise.allSettled(tasks);
+  }, [canViewFinancePayables]);
 
   const loadSelectedFarmer = useCallback(async (farmerId: string) => {
     farmerAbortRef.current?.abort();
@@ -257,24 +273,36 @@ export function FarmerReportsSection({
   return (
     <div className="space-y-6">
       {/* Mill-wide Snapshot Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-4 ${canViewFinancePayables ? 'sm:grid-cols-2' : ''}`}>
         <ReportSummaryCard
           label="Registered Farmers"
-          value={farmersError ? 'Error' : formatCount(farmers.length)}
+          value={farmersError ? '—' : formatCount(farmers.length)}
           subtext={farmersError ?? 'Source: GET /api/v1/farmers'}
           icon={Tractor}
           accent="brand"
           loading={farmersLoading}
         />
-        <ReportSummaryCard
-          label="Total Outstanding Payables (All Farmers)"
-          value={payablesError ? 'Error' : formatCurrency(totalPayables)}
-          subtext={payablesError ?? 'Source: GET /api/v1/reports/accounting/payables (Provisional)'}
-          icon={Clock}
-          accent="warning"
-          loading={payablesLoading}
-          provisional
-        />
+        {canViewFinancePayables && (
+          payablesError ? (
+            <Card>
+              <ErrorState
+                title="Could not load total payables"
+                message={payablesError}
+                onRetry={loadBaseData}
+              />
+            </Card>
+          ) : (
+            <ReportSummaryCard
+              label="Total Outstanding Payables (All Farmers)"
+              value={formatCurrency(totalPayables)}
+              subtext="Source: GET /api/v1/reports/accounting/payables (Provisional)"
+              icon={Clock}
+              accent="warning"
+              loading={payablesLoading}
+              provisional
+            />
+          )
+        )}
       </div>
 
       {/* Missing API Placeholder: All-Farmers Balance & Payment Summary */}
@@ -361,7 +389,11 @@ export function FarmerReportsSection({
                 <ReportSummaryCard
                   label="Outstanding Balance"
                   value={formatCurrency(farmerSummary?.totalBalanceAmount)}
-                  subtext={`Status: ${farmerSummary?.paymentStatus ?? '—'}`}
+                  subtext={`Status: ${
+                    farmerSummary?.paymentStatus === 'NO_TRANSACTIONS'
+                      ? 'No procurements'
+                      : farmerSummary?.paymentStatus ?? '—'
+                  }`}
                   icon={Clock}
                   accent="warning"
                   loading={summaryLoading}
