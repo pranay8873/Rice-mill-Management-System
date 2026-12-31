@@ -68,9 +68,11 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
           com.ricemill.management.sales.enums.SalesOrderStatus.DRAFT,
           com.ricemill.management.sales.enums.SalesOrderStatus.CANCELLED
       )
+      AND (:fromDate IS NULL OR o.orderDate >= :fromDate)
+      AND (:toDate IS NULL OR o.orderDate <= :toDate)
     ORDER BY o.orderDate DESC
 """)
-    List<Object[]> findOutstandingOrders();
+    List<Object[]> findOutstandingOrders(@Param("fromDate") LocalDate fromDate, @Param("toDate") LocalDate toDate);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM SalesOrder o WHERE o.id = :id AND o.active = true")
@@ -79,6 +81,23 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     @Query("SELECT o FROM SalesOrder o WHERE o.active = true AND (o.orderNumber LIKE %:keyword% OR o.notes LIKE %:keyword% OR CAST(o.id AS string) LIKE %:keyword%)")
     List<SalesOrder> searchByKeyword(@Param("keyword") String keyword);
 
-    @Query("SELECT o.id, o.orderNumber, o.totalAmount, o.paidAmount, o.outstandingAmount, o.paymentStatus, o.orderStatus FROM SalesOrder o WHERE o.active = true")
-    List<Object[]> findOrderPaymentStatus();
+    @Query("""
+        SELECT
+        o.id,
+        o.orderNumber,
+        o.totalAmount,
+        o.paidAmount,
+        o.outstandingAmount,
+        o.paymentStatus,
+        o.orderStatus
+    FROM SalesOrder o
+    WHERE o.active = true
+      AND o.orderStatus NOT IN (
+          com.ricemill.management.sales.enums.SalesOrderStatus.DRAFT,
+          com.ricemill.management.sales.enums.SalesOrderStatus.CANCELLED
+      )
+      AND (:fromDate IS NULL OR o.orderDate >= :fromDate)
+      AND (:toDate IS NULL OR o.orderDate <= :toDate)
+""")
+    List<Object[]> findOrderPaymentStatus(@Param("fromDate") LocalDate fromDate, @Param("toDate") LocalDate toDate);
 }

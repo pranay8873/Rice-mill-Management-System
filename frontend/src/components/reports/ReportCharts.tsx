@@ -40,14 +40,19 @@ export function HorizontalBarChart({
   }
 
   const maxAbs = Math.max(...numericValues.map((v) => Math.abs(v)), 0);
+  const hasNegative = numericValues.some((v) => v < 0);
 
   return (
     <div className="space-y-3.5" role="list">
       {data.map((item) => {
         const hasValue = item.value !== null && Number.isFinite(item.value);
-        const absValue = hasValue ? Math.abs(item.value as number) : 0;
+        const rawValue = hasValue ? (item.value as number) : 0;
+        const isNegative = hasValue && rawValue < 0;
+        const absValue = Math.abs(rawValue);
         const pct = maxAbs > 0 ? Math.max((absValue / maxAbs) * 100, absValue > 0 ? 1.5 : 0) : 0;
-        const displayValue = hasValue ? valueFormatter(item.value as number) : '—';
+        const halfPct = pct / 2;
+        const displayValue = hasValue ? valueFormatter(rawValue) : '—';
+        const barColor = isNegative ? '#991b1b' : item.color;
 
         return (
           <div key={item.label} className="space-y-1.5" role="listitem">
@@ -58,18 +63,57 @@ export function HorizontalBarChart({
                   <span className="ml-2 text-[11px] text-ink-muted">{item.sublabel}</span>
                 )}
               </div>
-              <span className="tabular-nums shrink-0 font-semibold text-ink">{displayValue}</span>
+              <span
+                className={`tabular-nums shrink-0 font-semibold ${
+                  isNegative ? 'text-danger' : 'text-ink'
+                }`}
+              >
+                {displayValue}
+              </span>
             </div>
-            <div className="h-3 w-full overflow-hidden rounded-full bg-canvas">
+            {hasNegative ? (
               <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: hasValue ? `${pct}%` : '0%',
-                  backgroundColor: item.color,
-                }}
+                className="relative h-3 w-full overflow-hidden rounded-full bg-canvas"
+                aria-label={`${item.label}: ${displayValue}${isNegative ? ' (negative)' : ''}`}
                 title={`${item.label}: ${displayValue}`}
-              />
-            </div>
+              >
+                <div
+                  className="absolute inset-y-0 left-1/2 z-10 w-px -translate-x-1/2 bg-line-strong"
+                  aria-hidden="true"
+                />
+                {hasValue && absValue > 0 && (
+                  <div
+                    className={`absolute inset-y-0 transition-all duration-300 ${
+                      isNegative ? 'rounded-l-full' : 'rounded-r-full'
+                    }`}
+                    style={
+                      isNegative
+                        ? {
+                            right: '50%',
+                            width: `${Math.max(halfPct, 0.75)}%`,
+                            backgroundColor: barColor,
+                          }
+                        : {
+                            left: '50%',
+                            width: `${Math.max(halfPct, 0.75)}%`,
+                            backgroundColor: barColor,
+                          }
+                    }
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="h-3 w-full overflow-hidden rounded-full bg-canvas">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: hasValue ? `${pct}%` : '0%',
+                    backgroundColor: barColor,
+                  }}
+                  title={`${item.label}: ${displayValue}`}
+                />
+              </div>
+            )}
           </div>
         );
       })}

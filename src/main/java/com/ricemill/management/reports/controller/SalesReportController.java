@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 @RestController
@@ -38,17 +39,45 @@ public class SalesReportController {
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Sales summary by date range retrieved successfully", summary));
     }
 
-    /** GET /api/v1/reports/sales/outstanding - Get outstanding orders */
+    /** GET /api/v1/reports/sales/outstanding - Get outstanding orders (optional fromDate/toDate) */
     @GetMapping("/sales/outstanding")
-    public ResponseEntity<ApiResponse<List<Object[]>>> getOutstandingOrders() {
-        List<Object[]> orders = salesReportService.getOutstandingOrders();
+    public ResponseEntity<ApiResponse<List<Object[]>>> getOutstandingOrders(
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate) {
+        LocalDate start = parseDate("fromDate", fromDate);
+        LocalDate end = parseDate("toDate", toDate);
+        validateDateRange(start, end);
+        List<Object[]> orders = salesReportService.getOutstandingOrders(start, end);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Outstanding orders retrieved successfully", orders));
     }
 
-    /** GET /api/v1/reports/sales/payment-status - Get order payment status */
+    /** GET /api/v1/reports/sales/payment-status - Get order payment status (optional fromDate/toDate) */
     @GetMapping("/sales/payment-status")
-    public ResponseEntity<ApiResponse<List<Object[]>>> getOrderPaymentStatus() {
-        List<Object[]> orders = salesReportService.getOrderPaymentStatus();
+    public ResponseEntity<ApiResponse<List<Object[]>>> getOrderPaymentStatus(
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate) {
+        LocalDate start = parseDate("fromDate", fromDate);
+        LocalDate end = parseDate("toDate", toDate);
+        validateDateRange(start, end);
+        List<Object[]> orders = salesReportService.getOrderPaymentStatus(start, end);
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Order payment status retrieved successfully", orders));
+    }
+
+    private LocalDate parseDate(String paramName, String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value.trim());
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException("Invalid date format for " + paramName
+                    + ": expected yyyy-MM-dd, got '" + value + "'");
+        }
+    }
+
+    private void validateDateRange(LocalDate start, LocalDate end) {
+        if (start != null && end != null && start.isAfter(end)) {
+            throw new IllegalArgumentException("fromDate must not be after toDate");
+        }
     }
 }

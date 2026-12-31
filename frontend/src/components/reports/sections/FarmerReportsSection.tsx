@@ -315,7 +315,7 @@ export function FarmerReportsSection({
       />
 
       {/* Per-Farmer Selector */}
-      <Card className="print:break-inside-avoid print:shadow-none">
+      <Card className="print:shadow-none">
         <CardHeader
           title="Individual Farmer Report Lookup"
           subtitle="GET /api/v1/reports/farmer-procurement/summary/{farmerId} & GET /api/v1/procurements/farmer/{farmerId}"

@@ -377,7 +377,7 @@ export function ProcurementReportsSection({
       </div>
 
       {/* Farmer-wise Procurement Report Endpoint */}
-      <Card className="print:break-inside-avoid print:shadow-none">
+      <Card className="print:shadow-none">
         <CardHeader
           title="Farmer Procurement Report (Date Range)"
           subtitle="GET /api/v1/reports/farmer-procurement/by-date-range — aggregated totals per farmer"
@@ -419,7 +419,7 @@ export function ProcurementReportsSection({
       />
 
       {/* Pending Procurement Payments */}
-      <Card className="print:break-inside-avoid print:shadow-none">
+      <Card className="print:shadow-none">
         <CardHeader
           title="Pending Procurement Payments"
           subtitle={`Active unpaid and partially paid procurement records (${formatCount(pendingProcurements.length)} shown) · Source: /api/v1/procurements${hasFullDateRange ? '/date-range' : ''}`}
