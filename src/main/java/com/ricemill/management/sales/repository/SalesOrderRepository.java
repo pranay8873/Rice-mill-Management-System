@@ -64,6 +64,10 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     FROM SalesOrder o
     WHERE o.active = true
       AND o.outstandingAmount > 0
+      AND o.orderStatus NOT IN (
+          com.ricemill.management.sales.enums.SalesOrderStatus.DRAFT,
+          com.ricemill.management.sales.enums.SalesOrderStatus.CANCELLED
+      )
     ORDER BY o.orderDate DESC
 """)
     List<Object[]> findOutstandingOrders();
